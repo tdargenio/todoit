@@ -19,7 +19,7 @@ workflows:
       vars:
         BUNDLE_ID: com.tdargenio.todoit
         # the number App Store Connect gives the app (App Information > Apple ID); fill it in once the app exists
-        APP_STORE_APPLE_ID: "0"
+        APP_STORE_APPLE_ID: "6849720529"
       xcode: latest
     scripts:
       - name: Tools
