@@ -1,0 +1,105 @@
+# XcodeGen spec for the Mac App Store version of ToDo It.
+#   bash mac/scripts/prepare.sh     # Python framework, libraries and the app's code into mac/Support and mac/build
+#   cd mac && xcodegen generate     # makes ToDoIt.xcodeproj (not committed)
+# Codemagic (../codemagic.yaml) and the GitHub check (../.github/workflows/mac-check.yml) run the same steps.
+#
+# The window is a native Swift shell (WKWebView, StoreKit 2, file panels, drag and drop) around the
+# same page (todoit/ui) and the same Python core (todoit/), which runs embedded in-process
+# (BeeWare's Python.xcframework, the setup Briefcase uses for App Store apps).
+name: ToDoIt
+options:
+  bundleIdPrefix: com.tdargenio
+  deploymentTarget:
+    macOS: "13.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    MARKETING_VERSION: "24.0.14"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: 2S26N9UF9X
+    CODE_SIGN_STYLE: Automatic
+    ARCHS: "arm64 x86_64"
+    ONLY_ACTIVE_ARCH: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    DEAD_CODE_STRIPPING: YES
+
+targets:
+  ToDoIt:
+    type: application
+    platform: macOS
+    sources:
+      - path: ToDoIt
+        excludes: ["*.storekit"]
+      - path: ToDoIt/ToDoIt.storekit
+        buildPhase: none
+    dependencies:
+      - framework: Support/Python.xcframework
+        embed: true
+        codeSign: true
+    settings:
+      base:
+        PRODUCT_NAME: "ToDo It"
+        PRODUCT_BUNDLE_IDENTIFIER: com.tdargenio.todoit
+        PRODUCT_MODULE_NAME: ToDoIt
+        SWIFT_OBJC_BRIDGING_HEADER: ToDoIt/ToDoIt-Bridging-Header.h
+        FRAMEWORK_SEARCH_PATHS: ["$(inherited)", "$(PROJECT_DIR)/Support"]
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/../Frameworks"]
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_HARDENED_RUNTIME: YES
+        GCC_C_LANGUAGE_STANDARD: gnu11
+        CLANG_WARN_DOCUMENTATION_COMMENTS: NO
+    entitlements:
+      path: ToDoIt/ToDoIt.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true        # Microsoft 365 (Graph), App Store
+        com.apple.security.network.server: true        # Microsoft sign-in returns to http://localhost
+        com.apple.security.files.user-selected.read-write: true   # attach files, export to Excel
+        com.apple.security.files.bookmarks.app-scope: true        # linked folders still open next launch
+        com.apple.security.cs.disable-library-validation: true    # Python's own signed modules load as plug-ins
+    info:
+      path: ToDoIt/Info.plist
+      properties:
+        CFBundleDisplayName: ToDo It
+        CFBundleName: ToDo It
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        ITSAppUsesNonExemptEncryption: false
+        NSHumanReadableCopyright: "© 2026 ToDo It"
+        NSPrincipalClass: NSApplication
+        NSHighResolutionCapable: true
+        TodoItPrivacyURL: "https://claude.ai/artifact/CyMsusiV5uMuJEngi8Cihf"
+    postBuildScripts:
+      - name: Embed the Python core and libraries
+        basedOnDependencyAnalysis: false
+        script: |
+          set -e
+          RES="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+          rsync -a --delete "$PROJECT_DIR/build/app/" "$RES/app/"
+          rsync -a --delete "$PROJECT_DIR/build/app_packages/" "$RES/app_packages/"
+      - name: Sign Python binary modules
+        basedOnDependencyAnalysis: false
+        script: |
+          set -e
+          ID="${EXPANDED_CODE_SIGN_IDENTITY:--}"
+          [ "$CODE_SIGNING_ALLOWED" = "NO" ] && exit 0
+          RES="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+          FW="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/Python.framework"
+          sign() { /usr/bin/codesign --force --sign "$ID" -o runtime --timestamp=none --preserve-metadata=identifier,entitlements,flags --generate-entitlement-der "$1"; }
+          find "$RES/app_packages" "$RES/app" "$FW" -type f \( -name "*.so" -o -name "*.dylib" \) | while read -r f; do sign "$f"; done
+          /usr/bin/codesign --force --sign "$ID" -o runtime --timestamp=none "$FW/Versions/Current"
+
+schemes:
+  ToDoIt:
+    build:
+      targets:
+        ToDoIt: all
+    run:
+      config: Debug
+      storeKitConfiguration: ToDoIt/ToDoIt.storekit
+    archive:
+      config: Release

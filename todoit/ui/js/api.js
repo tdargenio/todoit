@@ -1,8 +1,10 @@
-// One door to the Python core: QWebChannel inside the app, fetch('/api') in the dev server.
+// One door to the Python core: QWebChannel in the Windows app, Apple's WKWebView bridge in the
+// Mac app (mac/ToDoIt), fetch('/api') in the dev server.
 (function () {
   const listeners = [];
   let channelApi = null;
   const inQt = typeof qt !== 'undefined' && qt.webChannelTransport;
+  const mac = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.todoit;
 
   const ready = new Promise(resolve => {
     if (inQt) {
@@ -17,7 +19,9 @@
   async function call(method, payload = {}) {
     await ready;
     let raw;
-    if (channelApi) {
+    if (mac) {
+      raw = await mac.postMessage({ method, payload: JSON.stringify(payload) });
+    } else if (channelApi) {
       raw = await new Promise(res => channelApi.call(method, JSON.stringify(payload), res));
     } else {
       const r = await fetch('/api', { method: 'POST', body: JSON.stringify({ method, payload }) });
@@ -31,12 +35,14 @@
 
   async function start() {
     await ready;
-    if (channelApi) channelApi.ready();
+    if (mac) mac.postMessage({ method: '__ready', payload: '{}' });
+    else if (channelApi) channelApi.ready();
     else {
       const tick = async () => { try { const evs = await call('__tick'); evs.forEach(e => listeners.forEach(f => f(e))); if (evs.length) listeners.forEach(f => f({ type: 'changed' })); } catch (e) { } };
       window.__devTick = tick; tick(); setInterval(tick, 60000);
     }
   }
 
-  window.API = { call, ready, start, on: f => listeners.push(f), inQt: !!inQt, _emit: e => listeners.forEach(f => f(e)) };
+  // inQt means "inside the desktop app" (Windows or Mac); mac picks Mac wording and the App Store
+  window.API = { call, ready, start, on: f => listeners.push(f), inQt: !!(inQt || mac), mac: !!mac, _emit: e => listeners.forEach(f => f(e)) };
 })();

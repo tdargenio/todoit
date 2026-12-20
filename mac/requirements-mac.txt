@@ -1,0 +1,7 @@
+# Libraries the core needs in the Mac app (Windows-only ones like pywin32 and winrt are left out).
+# Installed for both Apple silicon and Intel by mac/scripts/prepare.sh.
+msal==1.40.0
+openpyxl==3.1.5
+olefile==0.47
+requests==2.32.3
+certifi

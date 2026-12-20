@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Iterable
@@ -25,6 +26,8 @@ def data_dir() -> Path:
     override = os.environ.get("TODOIT_DATA_DIR")
     if override:
         path = Path(override)
+    elif sys.platform == "darwin":  # the Mac app: inside its App Store sandbox container
+        path = Path.home() / "Library" / "Application Support" / APP_DIR_NAME
     else:
         base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
         path = Path(base) / APP_DIR_NAME

@@ -489,8 +489,9 @@ V.settings = async () => {
   return `<div class="eyebrow">Settings</div><div class="h1 s" style="margin-bottom:22px">Make it <em>yours</em>.</div>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:18px">
    <div class="glass card ins"><div class="ct" style="color:var(--gold)"><i class="ti ti-crown" style="color:var(--gold)"></i>Membership</div><div class="serif" style="font-size:26px">${esc(st)}</div>
-    <div style="font-size:12.5px;color:var(--mut);margin:8px 0 14px;line-height:1.5">Everything is included: unlimited tasks, notes, habits, all ${THEMES.length} themes and on-device learning. ${lic.via === 'code' ? 'Unlocked with an access code. Nothing to pay.' : `${esc(lic.price)} after your 7-day trial, cancel any time in the Microsoft Store.`}</div>
-    ${lic.state === 'active' ? '' : '<button class="gbtn" id="buy" style="width:auto;padding:9px 18px">Keep everything</button>'}</div>
+    <div style="font-size:12.5px;color:var(--mut);margin:8px 0 14px;line-height:1.5">Everything is included: unlimited tasks, notes, habits, all ${THEMES.length} themes and on-device learning. ${lic.via === 'code' ? 'Unlocked with an access code. Nothing to pay.' : `${esc(lic.price)} after your 7-day trial${API.mac ? '. Renews monthly until you cancel in your Apple Account settings.' : ', cancel any time in the Microsoft Store.'}`}</div>
+    ${lic.state === 'active' ? '' : '<button class="gbtn" id="buy" style="width:auto;padding:9px 18px">Keep everything</button>'}
+    ${API.mac ? `<div class="maclegal"><span class="lnk" id="restore">Restore purchases</span> · <span class="lnk" data-url="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Terms of Use</span> · <span class="lnk" data-url="${esc(info.privacy_url || '')}">Privacy Policy</span>${lic.state === 'active' && lic.via !== 'code' ? ' · <span class="lnk" id="manageSub">Manage subscription</span>' : ''}</div>` : ''}</div>
    <div class="glass card"><div class="ct"><i class="ti ti-adjustments"></i>Experience</div>
     <label class="habit" style="cursor:pointer"><span style="font-size:13.5px">Visual effects<small style="display:block;color:var(--mut);font-size:11.5px;margin-top:2px">Smooth mode turns off the glass blur. Best for work PCs and remote desktop.</small></span><select class="inp" id="fxSel" style="margin-left:auto;width:190px"><option value="auto">Automatic</option><option value="full">Full glass</option><option value="lite">Smooth (fastest)</option></select></label>
     <label class="habit" style="cursor:pointer"><span style="font-size:13.5px">Reduce motion</span><input type="checkbox" id="reduce" ${S.reduce ? 'checked' : ''} style="margin-left:auto;accent-color:var(--ac);width:18px;height:18px"></label>
@@ -544,9 +545,13 @@ V.settings.wire = () => {
   $('#openData').onclick = () => API.call('app.open_data_folder', {}).catch(() => toast('ti-folder', 'Available in the desktop app.'));
   $('#clearSamples').onclick = () => confirmModal('Remove sample items?', 'The getting-started tasks, habit, notebook and stickies are removed. Anything you created stays.', 'Remove samples', async () => { const n = await call('data.clear_samples', {}); toast('ti-eraser', `${n} sample items removed.`); refresh(); });
   const b = $('#buy'); if (b) b.onclick = buy;
+  const rs = $('#restore'); if (rs) rs.onclick = async () => { toast('ti-refresh', 'Checking your App Store purchases…'); try { await API.call('license.restore', {}); } catch (e) { } };
+  const mng = $('#manageSub'); if (mng) mng.onclick = () => API.call('app.open_path', { target: 'https://apps.apple.com/account/subscriptions' }).catch(() => { });
+  $$('.maclegal [data-url]').forEach(x => x.onclick = () => x.dataset.url && API.call('app.open_path', { target: x.dataset.url }).catch(() => { }));
   // Work access code: deliberately unlabelled. Click the version 5 times quickly to open it.
+  // Not in the Mac App Store app: Apple allows unlocking only through its in-app purchase.
   let taps = [];
-  $('#ver').onclick = () => { const t = Date.now(); taps = taps.filter(x => t - x < 3000).concat(t); if (taps.length >= 5) { taps = []; accessCode(); } };
+  if (!API.mac) $('#ver').onclick = () => { const t = Date.now(); taps = taps.filter(x => t - x < 3000).concat(t); if (taps.length >= 5) { taps = []; accessCode(); } };
 };
 function accessCode() {
   layer(`<div class="eyebrow">Access code</div><div class="serif" style="font-size:28px;margin:6px 0 14px">Enter your code</div>
@@ -554,7 +559,7 @@ function accessCode() {
     <div id="acErr" style="color:var(--red,#ff6b6b);font-size:12.5px;min-height:18px;margin-top:8px"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><span class="btn g" id="acNo">Cancel</span><span class="btn p" id="acOk">Unlock</span></div>`, 'modal');
   const go_ = async () => { const v = $('#acIn').value.trim(); if (!v) return $('#acIn').focus();
-    try { await API.call('license.redeem', { code: v }); closeLayer(); toast('ti-lock-open', 'Unlocked. Everything is free on this PC.'); await renderPrem(); go('settings', false); }
+    try { await API.call('license.redeem', { code: v }); closeLayer(); toast('ti-lock-open', `Unlocked. Everything is free on this ${MACHINE()}.`); await renderPrem(); go('settings', false); }
     catch (e) { $('#acErr').textContent = "That code isn't valid. Check it and try again."; $('#acIn').select(); } };
   $('#acNo').onclick = closeLayer; $('#acOk').onclick = go_;
   $('#acIn').onkeydown = e => { if (e.key === 'Enter') go_(); if (e.key === 'Escape') closeLayer(); }; setTimeout(() => $('#acIn').focus(), 30);
@@ -562,10 +567,12 @@ function accessCode() {
 async function buy() {
   closeLayer();
   try { const r = await API.call('license.purchase', {});
-    if (r && r.status === 'started') toast('ti-building-store', 'Opening the Microsoft Store…');
-    else if (r && r.status === 'not_packaged' && API.inQt) toast('ti-info-circle', 'Purchases work in the Microsoft Store version of ToDo It.'); }
-  catch (e) { toast('ti-info-circle', 'Purchases work in the Microsoft Store version of ToDo It.'); }
+    if (r && r.status === 'started') toast('ti-building-store', `Opening the ${STORE()}…`);
+    else if (r && r.status === 'not_packaged' && API.inQt) toast('ti-info-circle', `Purchases work in the ${STORE()} version of ToDo It.`); }
+  catch (e) { toast('ti-info-circle', `Purchases work in the ${STORE()} version of ToDo It.`); }
 }
+const STORE = () => API.mac ? 'App Store' : 'Microsoft Store';
+const MACHINE = () => API.mac ? 'Mac' : 'PC';
 // After the trial: everything stays viewable and checkable; creating new things asks to subscribe.
 const PAYWALLED = new Set(['task.create', 'inbox.add', 'habits.create', 'notes.save_notebook', 'export.excel']);
 function paywall() {
@@ -732,7 +739,7 @@ async function openTask(id, occ, startTab) {
     refresh(); };
   $('#tSave').onclick = save; $('#tClose').onclick = closeLayer;
   if ($('#tMerge')) $('#tMerge').onclick = () => pickTaskFor(id, $('#tTitle').value.trim() || o.title);
-  d.onkeydown = e => { if (e.key === 'Enter' && e.ctrlKey) save(); if (e.key === 'Escape') closeLayer(); };
+  d.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save(); if (e.key === 'Escape') closeLayer(); };
   $('#tDel').onclick = () => { if (!o.recurring) return confirmModal(`Delete “${o.title}”?`, 'This can’t be undone.', 'Delete', async () => { await call('task.delete', { id }); toast('ti-trash', 'Deleted'); refresh(); });
     layer(`<div class="serif" style="font-size:28px;margin-bottom:8px">Delete “${esc(o.title)}”?</div><div style="color:var(--mut);font-size:13.5px;line-height:1.5">It repeats ${esc((o.rule_text || '').toLowerCase())}. What should go?</div>
       <div class="dchoices"><span data-dc="one"><i class="ti ti-calendar-x"></i><b>Only this one</b><small>Skip ${esc(niceDate(occ || o.date))}. The rest keep coming.</small></span>
@@ -1667,12 +1674,13 @@ async function ftOpen() {
 function clock() { $('#clock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
 
 addEventListener('keydown', e => {
-  if (e.ctrlKey && e.key.toLowerCase() === 'k') { e.preventDefault(); palette(); return; }
-  if (e.ctrlKey && e.key.toLowerCase() === 'n') { e.preventDefault(); newTaskModal(S.view === 'cal' ? S.calSel : todayIso()); return; }
+  const mod = e.ctrlKey || (API.mac && e.metaKey);
+  if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); palette(); return; }
+  if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); newTaskModal(S.view === 'cal' ? S.calSel : todayIso()); return; }
   if (e.key === 'Escape' && $('#layer').innerHTML) { closeLayer(); return; }
   const tag = (e.target.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable || $('#layer').innerHTML) return;
-  if (S.view === 'notes' && e.ctrlKey && e.key === 'ArrowRight') turn(1);
-  if (S.view === 'notes' && e.ctrlKey && e.key === 'ArrowLeft') turn(-1);
+  if (S.view === 'notes' && mod && e.key === 'ArrowRight') turn(1);
+  if (S.view === 'notes' && mod && e.key === 'ArrowLeft') turn(-1);
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   const k = { t: 'today', m: 'tracker', w: 'week', c: 'cal', n: 'notes', h: 'habits' }[e.key.toLowerCase()]; if (k) go(k);
 });
@@ -1715,3 +1723,13 @@ async function fxProbe() { const ts = []; await new Promise(r => { const t0 = pe
   if (ts.length < 30 || slow > 4) { setFx('lite', true); } }
 boot();
 })();
+
+// Mac app: Mac words and keys everywhere ("this Mac", ⌘K), without touching every template
+if (API.mac) {
+  document.documentElement.classList.add('mac');
+  const MAC_WORDS = [[/\bthis PC\b/g, 'this Mac'], [/\bwork PCs\b/g, 'work computers'], [/\bCtrl ([A-Z]|Enter)\b/g, '⌘ $1'], [/\bPress Ctrl\b/g, 'Press ⌘'], [/\bExplorer\b/g, 'Finder']];
+  const fix = root => { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) { const v = n.nodeValue; if (!/PC|Ctrl|Explorer/.test(v)) continue; let t = v; MAC_WORDS.forEach(([a, b]) => { t = t.replace(a, b); }); if (t !== v) n.nodeValue = t; } };
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(x => x.nodeType === 1 ? fix(x) : x.nodeType === 3 && fix(x.parentNode || document.body)))).observe(document.body, { childList: true, subtree: true });
+  fix(document.body);
+}

@@ -1,0 +1,54 @@
+# Builds the Mac app on a GitHub Mac, unsigned for the store (ad-hoc signed, sandboxed),
+# opens it with --smoke and keeps what it saw: smoke.json, a picture of the window, the log.
+# Started by hand (Actions > Mac check > Run workflow). The store build is Codemagic's mac-appstore.
+name: Mac check
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: brew install xcodegen
+      - name: Python, core and libraries
+        run: bash mac/scripts/prepare.sh
+      - name: Xcode project
+        run: cd mac && xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project mac/ToDoIt.xcodeproj -scheme ToDoIt -configuration Release \
+            -derivedDataPath build/dd CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            build 2>&1 | tee build.log | grep -E "error:|warning: .*swift|\*\* BUILD" || true
+          test -d "build/dd/Build/Products/Release/ToDo It.app"
+      - name: Check the bundle
+        run: |
+          APP="build/dd/Build/Products/Release/ToDo It.app"
+          codesign -d --entitlements - "$APP" | head -30
+          lipo -archs "$APP/Contents/MacOS/ToDo It"
+          ls "$APP/Contents/Frameworks/Python.framework/Versions"
+          du -sh "$APP"
+      - name: Open it (smoke test)
+        run: |
+          APP="build/dd/Build/Products/Release/ToDo It.app"
+          "$APP/Contents/MacOS/ToDo It" --smoke &
+          for i in $(seq 1 75); do sleep 1; kill -0 $! 2>/dev/null || break; done
+          kill $! 2>/dev/null || true
+          D="$HOME/Library/Containers/com.tdargenio.todoit/Data/Library/Application Support/ToDoIt"
+          [ -d "$D" ] || D="$HOME/Library/Application Support/ToDoIt"
+          mkdir -p smoke && cp "$D"/smoke.json "$D"/smoke.png "$D"/todoit.log smoke/ 2>/dev/null || true
+          log show --last 3m --predicate 'process == "ToDo It"' --style compact 2>/dev/null | tail -80 > smoke/system.log || true
+          cat smoke/smoke.json || { echo "no smoke result"; cat smoke/system.log; exit 1; }
+          python3 -c "import json,sys; r=json.load(open('smoke/smoke.json')); sys.exit(0 if r.get('created')=='Mac smoke test' and not r.get('core_error') and not r.get('error') else 1)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-check
+          path: |
+            build.log
+            smoke/

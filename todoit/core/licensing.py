@@ -44,8 +44,15 @@ def is_frozen() -> bool:
     return bool(getattr(sys, "frozen", False))
 
 
+def is_mac_store() -> bool:
+    """The Mac App Store app (mac/ToDoIt sets TODOIT_MAS before Python starts)."""
+    return sys.platform == "darwin" and os.environ.get("TODOIT_MAS") == "1"
+
+
 def is_packaged() -> bool:
-    """True when running with MSIX package identity."""
+    """True when running with MSIX package identity, or as the Mac App Store app."""
+    if is_mac_store():
+        return True
     if sys.platform != "win32":
         return False
     try:
@@ -89,6 +96,8 @@ def normalize_code(code: Any) -> str:
 
 def code_valid(code: Any) -> bool:
     import hashlib
+    if is_mac_store():  # App Store rule 3.1.1: unlocking only through Apple's in-app purchase
+        return False
     c = normalize_code(code)
     return bool(c) and hashlib.sha256((ACCESS_SALT + c).encode()).hexdigest() in ACCESS_HASHES
 
@@ -153,7 +162,12 @@ def status(settings_get: Getter, settings_set: Setter, now: datetime, *,
             return _result("dev", days_left)
 
         try:
-            info = (store_query or query_store)()
+            if store_query is None and is_mac_store():
+                info = settings_get("apple_store")  # written by the Mac app from StoreKit
+                if not isinstance(info, dict):
+                    raise RuntimeError("App Store status not known yet")
+            else:
+                info = (store_query or query_store)()
         except Exception:
             cached = settings_get(CACHE_KEY)
             if isinstance(cached, dict) and cached.get("state") in ("trial", "active", "expired"):

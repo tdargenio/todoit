@@ -1,0 +1,242 @@
+import AppKit
+import UniformTypeIdentifiers
+import WebKit
+
+/// The page's `API.call`: native things (windows, files, the App Store) are done here; everything
+/// else goes to the Python core. Replies go back through WKScriptMessageHandlerWithReply.
+final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
+    weak var web: WKWebView?
+    weak var window: NSWindow?
+    private var revealed = false
+    private var buying = false
+    private let smoke = ProcessInfo.processInfo.arguments.contains("--smoke")
+
+    static var dataDir: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("ToDoIt")
+    }
+
+    // ---- page -> here
+    func userContentController(_ uc: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard let body = message.body as? [String: Any], let method = body["method"] as? String else {
+            replyHandler(Core.json(["ok": false, "error": "bad request"]), nil)
+            return
+        }
+        let payloadJSON = (body["payload"] as? String) ?? "{}"
+        let args = (try? JSONSerialization.jsonObject(with: Data(payloadJSON.utf8))) as? [String: Any] ?? [:]
+        let ok: (Any?) -> Void = { replyHandler(Core.json(["ok": true, "data": $0 ?? NSNull()]), nil) }
+        if native(method, args, ok) { return }
+        Core.shared.call(method, payloadJSON: payloadJSON) { replyHandler($0, nil) }
+    }
+
+    /// Events from the core / the App Store / drags, for the page's API.on listeners.
+    func emit(_ raw: String) {
+        web?.evaluateJavaScript("window.API && API._emit(\(raw))", completionHandler: nil)
+    }
+
+    func reveal() {
+        guard !revealed, let w = window else { return }
+        revealed = true
+        NSAnimationContext.runAnimationGroup { c in
+            c.duration = 0.25
+            w.animator().alphaValue = 1
+        }
+        if smoke { runSmoke() }
+    }
+
+    // ---- native methods (the Windows app's window hooks)
+    private func native(_ method: String, _ a: [String: Any], _ ok: @escaping (Any?) -> Void) -> Bool {
+        switch method {
+        case "window.titlebar":
+            let color = NSColor(hex: (a["color"] as? String) ?? "#00050F")
+            window?.backgroundColor = color
+            window?.appearance = NSAppearance(named: (a["dark"] as? Bool ?? true) ? .darkAqua : .aqua)
+            if #available(macOS 12.0, *) { web?.underPageBackgroundColor = color }
+            ok(true)
+        case "app.info":
+            let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+            ok(["version": v, "data_dir": Bridge.dataDir.path, "dev": false, "remote": false, "mac": true,
+                "privacy_url": Bundle.main.infoDictionary?["TodoItPrivacyURL"] as? String ?? ""])
+        case "app.reveal":
+            DispatchQueue.main.async { self.reveal() }
+            ok(true)
+        case "app.open_data_folder":
+            try? FileManager.default.createDirectory(at: Bridge.dataDir, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(Bridge.dataDir)
+            ok(true)
+        case "app.open_path":
+            ok(Files.open((a["target"] as? String) ?? ""))
+        case "app.pick":   // answer now, the paths arrive as a "picked" event (like Windows)
+            let token = a["token"] as? String ?? ""
+            Files.pick(folder: (a["kind"] as? String) == "folder", multiple: true, in: window) { paths in
+                self.emit(Core.json(["type": "picked", "token": token, "paths": paths]))
+            }
+            ok(["token": token])
+        case "app.pick_files":
+            Files.pick(folder: false, multiple: true, in: window) { ok($0) }
+        case "app.pick_file":
+            Files.pick(folder: false, multiple: false, in: window) { ok($0.first) }
+        case "app.pick_folder":
+            Files.pick(folder: true, multiple: false, in: window) { ok($0.first) }
+        case "app.pick_save":
+            Files.save(name: (a["name"] as? String) ?? "ToDo It export.xlsx", in: window) { ok($0) }
+        case "license.purchase":
+            if buying { ok(["status": "busy"]); return true }
+            buying = true
+            ok(["status": "started"])
+            Task { @MainActor in
+                let st = await Store.shared.purchase()
+                self.buying = false
+                let text: [String: String] = ["succeeded": "Welcome to Premium. Thank you for supporting ToDo It!",
+                                              "pending": "Your purchase is waiting for approval.",
+                                              "not_configured": "The subscription isn't available yet. Please try again later.",
+                                              "error": "The App Store couldn't finish the purchase. Please try again."]
+                if let t = text[st] { self.emit(Core.json(["type": "toast", "icon": "ti-crown", "text": t])) }
+                await Store.shared.report(purchase: st)
+            }
+        case "license.restore":
+            ok(["status": "started"])
+            Task { @MainActor in
+                let active = await Store.shared.restore()
+                self.emit(Core.json(["type": "toast", "icon": "ti-crown",
+                                     "text": active ? "Your Premium membership is restored." : "No active subscription was found for this Apple Account."]))
+            }
+        case "app.smoke_done":   // test runs only (--smoke): save results and a picture, then quit
+            saveSmoke(a)
+            ok(true)
+        default:
+            return false
+        }
+        return true
+    }
+
+    // ---- links open in the browser, never inside the app window
+    func webView(_ w: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if let u = action.request.url, ["http", "https", "mailto"].contains(u.scheme ?? "") {
+            NSWorkspace.shared.open(u)
+            decisionHandler(.cancel)
+            return
+        }
+        decisionHandler(.allow)
+    }
+
+    func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let u = action.request.url { NSWorkspace.shared.open(u) }
+        return nil
+    }
+
+    // file inputs in the page (<input type=file>)
+    func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = p.allowsMultipleSelection
+        panel.canChooseDirectories = p.allowsDirectories
+        panel.beginSheetModal(for: window!) { completionHandler($0 == .OK ? panel.urls : nil) }
+    }
+
+    func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        let a = NSAlert(); a.messageText = m; a.runModal(); completionHandler()
+    }
+
+    func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        let a = NSAlert(); a.messageText = m; a.addButton(withTitle: "OK"); a.addButton(withTitle: "Cancel")
+        completionHandler(a.runModal() == .alertFirstButtonReturn)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
+
+    // ---- test runs: the GitHub check opens the app with --smoke and reads what it saved
+    private func runSmoke() {
+        let js = """
+        (async () => { const r = {}; try {
+          r.mac = API.mac; r.inApp = API.inQt;
+          r.info = await API.call('app.info', {});
+          const t = await API.call('task.create', { title: 'Mac smoke test', date: new Date().toISOString().slice(0, 10) });
+          r.created = t.title;
+          r.today = (await API.call('today', {})).items?.length ?? 'n/a';
+          r.license = await API.call('license.status', {});
+          r.code = await API.call('license.redeem', { code: '9T3U-TR2A-TRHZ' }).then(() => 'accepted', e => 'refused');
+          r.title = document.title; r.views = document.querySelectorAll('.nav').length;
+          r.text = document.body.innerText.slice(0, 400);
+        } catch (e) { r.error = String(e && e.stack || e); }
+        await new Promise(res => setTimeout(res, 1500));
+        await API.call('app.smoke_done', r); })();
+        """
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.web?.evaluateJavaScript(js, completionHandler: nil) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 60) { NSApp.terminate(nil) }
+    }
+
+    private func saveSmoke(_ r: [String: Any]) {
+        let dir = Bridge.dataDir
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var out = r
+        out["core_error"] = Core.shared.startError ?? NSNull()
+        try? Core.json(out).write(to: dir.appendingPathComponent("smoke.json"), atomically: true, encoding: .utf8)
+        web?.takeSnapshot(with: nil) { img, _ in
+            if let img, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+               let png = rep.representation(using: .png, properties: [:]) {
+                try? png.write(to: dir.appendingPathComponent("smoke.png"))
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NSApp.terminate(nil) }
+        }
+    }
+}
+
+/// Files the person picks or links: the sandbox lets the app use them while it runs; folders are
+/// remembered with security-scoped bookmarks so "open" still works after a restart.
+enum Files {
+    private static let key = "folderBookmarks"
+
+    static func pick(folder: Bool, multiple: Bool, in window: NSWindow?, done: @escaping ([String]) -> Void) {
+        let p = NSOpenPanel()
+        p.canChooseFiles = !folder
+        p.canChooseDirectories = folder
+        p.allowsMultipleSelection = multiple
+        p.message = folder ? "Choose a folder to link" : "Attach documents or emails"
+        p.directoryURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+        let finish: (NSApplication.ModalResponse) -> Void = { r in
+            guard r == .OK else { return done([]) }
+            p.urls.forEach(remember)
+            done(p.urls.map { $0.path })
+        }
+        if let w = window { p.beginSheetModal(for: w, completionHandler: finish) } else { finish(p.runModal()) }
+    }
+
+    static func save(name: String, in window: NSWindow?, done: @escaping (String?) -> Void) {
+        let p = NSSavePanel()
+        p.nameFieldStringValue = name
+        p.allowedContentTypes = [UTType(filenameExtension: "xlsx") ?? .data]
+        p.directoryURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+        let finish: (NSApplication.ModalResponse) -> Void = { r in done(r == .OK ? p.url?.path : nil) }
+        if let w = window { p.beginSheetModal(for: w, completionHandler: finish) } else { finish(p.runModal()) }
+    }
+
+    static func remember(_ url: URL) {
+        guard (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true,
+              let bm = try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) else { return }
+        var all = UserDefaults.standard.dictionary(forKey: key) as? [String: Data] ?? [:]
+        all[url.path] = bm
+        UserDefaults.standard.set(all, forKey: key)
+    }
+
+    static func open(_ target: String) -> Bool {
+        let t = target.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return false }
+        let lower = t.lowercased()
+        if lower.hasPrefix("http://") || lower.hasPrefix("https://") || lower.hasPrefix("mailto:") {
+            return URL(string: t).map { NSWorkspace.shared.open($0) } ?? false
+        }
+        var url = URL(fileURLWithPath: t)
+        var scoped = false
+        if let bm = (UserDefaults.standard.dictionary(forKey: key) as? [String: Data])?[t] {
+            var stale = false
+            if let u = try? URL(resolvingBookmarkData: bm, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale) {
+                url = u
+                scoped = u.startAccessingSecurityScopedResource()
+                if stale { remember(u) }
+            }
+        }
+        let ok = NSWorkspace.shared.open(url)
+        if scoped { DispatchQueue.main.asyncAfter(deadline: .now() + 5) { url.stopAccessingSecurityScopedResource() } }
+        return ok
+    }
+}

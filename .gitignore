@@ -18,3 +18,7 @@ __pycache__/
 *.db
 *.db-*
 *.log
+# Mac build (made by mac/scripts/prepare.sh and xcodegen)
+mac/Support/
+mac/build/
+mac/*.xcodeproj/

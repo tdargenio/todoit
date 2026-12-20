@@ -43,7 +43,22 @@ def client_id() -> str:
 
 
 # ---------------------------------------------------------------- local, encrypted sign-in cache
+def _mac():
+    try:
+        import _todoit_mac  # type: ignore  # the Mac app's Keychain (mac/ToDoIt/PyBridge.c)
+        return _todoit_mac
+    except ImportError:
+        return None
+
+
+KEYCHAIN_MARK = b"todoit-keychain:v1"
+
+
 def _protect(data: bytes) -> bytes:
+    mac = _mac()
+    if mac is not None:  # Mac: the token cache lives in the login Keychain; the file only points there
+        mac.keychain_set("m365", data)
+        return KEYCHAIN_MARK
     try:
         import win32crypt  # type: ignore
         return win32crypt.CryptProtectData(data, "ToDo It", None, None, None, 0)
@@ -52,6 +67,12 @@ def _protect(data: bytes) -> bytes:
 
 
 def _unprotect(data: bytes) -> bytes:
+    if data == KEYCHAIN_MARK:
+        mac = _mac()
+        got = mac.keychain_get("m365") if mac is not None else None
+        if not got:
+            raise ValueError("sign-in not in the Keychain")
+        return bytes(got)
     try:
         import win32crypt  # type: ignore
         return win32crypt.CryptUnprotectData(data, None, None, None, 0)[1]
@@ -196,6 +217,12 @@ class M365:
                         app.remove_account(a)
             except Exception:
                 log.warning("couldn't clear the Microsoft account from the sign-in cache", exc_info=True)
+            mac = _mac()
+            if mac is not None:
+                try:
+                    mac.keychain_set("m365", b"")  # empty removes it from the Keychain
+                except Exception:
+                    pass
             for p in (self.cache_path, self.info_path):
                 try:
                     p.unlink(missing_ok=True)

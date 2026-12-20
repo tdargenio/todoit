@@ -711,3 +711,4 @@ select.inp option{background:var(--panel);color:var(--tx)}
 .nsum{display:flex;align-items:flex-start;gap:8px;padding:10px 14px;margin:4px 0 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);background:color-mix(in srgb,var(--gold) 7%,transparent);font-size:13px;color:var(--mut);line-height:1.5}
 .nsum i{color:var(--gold);margin-top:2px}.nsum b{color:var(--tx);font-weight:500}
 @media (max-width:860px){.modal.wide.xw{width:94vw}.ngrid{grid-template-columns:1fr}}
+.maclegal{margin-top:12px;font-size:11.5px;color:var(--dim)}.maclegal .lnk{font-size:11.5px}
