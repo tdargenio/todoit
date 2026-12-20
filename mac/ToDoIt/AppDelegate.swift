@@ -58,7 +58,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Core.shared.onEvent = { [weak self] raw in self?.bridge.emit(raw) }
         Store.shared.onChange = { [weak self] raw in self?.bridge.emit(raw) }
-        Store.shared.startListening()
+        // --shots (screenshot runs on GitHub, quits by itself): keep the demo data's state, don't ask the App Store
+        if !ProcessInfo.processInfo.arguments.contains("--shots") { Store.shared.startListening() }
 
         let ui = Bundle.main.resourceURL!.appendingPathComponent("app/todoit/ui")
         web.loadFileURL(ui.appendingPathComponent("index.html"), allowingReadAccessTo: ui)

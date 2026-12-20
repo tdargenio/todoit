@@ -36,6 +36,8 @@ jobs:
           test -d "$D"
           rm -rf "$D"/*
           python packaging/store_demo_data.py "$D"
+          # store pictures show the app as a subscriber sees it (this throwaway demo database only)
+          python -c "import sys; sys.path.insert(0, '.'); from todoit.core.service import create_service; s = create_service(sys.argv[1] + '/todoit.db', wipe_legacy=False); s.settings_set('apple_store', {'addon_active': True}); print('apple_store set')" "$D"
           "$APP/Contents/MacOS/ToDo It" --shots &
           for i in $(seq 1 140); do sleep 1; kill -0 $! 2>/dev/null || break; done; kill $! 2>/dev/null || true
           ls -la "$D"

@@ -181,7 +181,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
             guard i < views.count else { NSApp.terminate(nil); return }
             let v = views[i]; i += 1
             let n = i
-            web?.evaluateJavaScript("go('\(v)', false); 1") { _, _ in
+            web?.evaluateJavaScript("typeof closeLayer === 'function' && closeLayer(); go('\(v)', false); 1") { _, _ in
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
                     let cfg = WKSnapshotConfiguration()
                     cfg.snapshotWidth = 2880
