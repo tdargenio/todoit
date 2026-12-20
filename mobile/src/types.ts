@@ -1,0 +1,87 @@
+// The snapshot the computer writes (todoit/core/phonesync.py: build_snapshot). Keep in step with it.
+export type Area = 'personal' | 'work';
+
+export interface Item {
+  id: string;
+  occ: string | null;
+  title: string;
+  date: string | null;
+  time: string | null;
+  done: boolean;
+  category: string | null;
+  area: Area;
+  priority: number;
+  overdue: boolean;
+  recurring: boolean;
+  rule_text: string | null;
+  kind: string | null;
+  steps_done: number;
+  steps_total: number;
+  notes: string;
+  pending?: boolean; // added on the phone, not on the computer yet
+}
+
+export interface WorkCard {
+  id: string;
+  occ: string | null;
+  title: string;
+  due: string | null;
+  area: Area;
+  category: string | null;
+  overdue: boolean;
+  done: boolean;
+  steps_done: number;
+  steps_total: number;
+  next_step: string | null;
+}
+
+export interface Habit {
+  id: string;
+  name: string;
+  icon: string | null;
+  category: string | null;
+  streak: number;
+  pct30: number;
+  done_today: boolean;
+  log: boolean[]; // oldest first, last = today
+}
+
+export interface Reminder {
+  key: string;
+  at: string; // local time, "2026-12-17T14:00"
+  title: string;
+  body: string;
+  area: Area;
+}
+
+export interface Snapshot {
+  v: number;
+  generated_at: string;
+  today: string;
+  computer: string;
+  app_version: string;
+  premium: boolean;
+  days: { date: string; items: Item[] }[];
+  work: WorkCard[];
+  past_due: WorkCard[];
+  inbox: { id: string; title: string; category: string | null; suggestion: { date: string | null; label: string | null } }[];
+  habits: Habit[];
+  reminders: Reminder[];
+}
+
+// What the phone sends (todoit/core/phonesync.py: _apply_one)
+export interface PhoneOp {
+  oid: string;        // this action's own id (the computer skips one it has applied before)
+  ts: string;
+  id?: string;        // the task, habit or inbox entry it acts on
+  op: 'capture' | 'complete' | 'habit' | 'move' | 'accept';
+  [k: string]: unknown;
+}
+
+export interface Batch {
+  file: string;       // ops/<phone>-<time>-<n>.json
+  ops: PhoneOp[];
+  sentAt?: string;    // uploaded at (local time)
+}
+
+export type Filter = 'personal' | 'all' | 'work';

@@ -85,7 +85,7 @@ class Core:
     """What the Windows MainWindow + Bridge do for the core, without Qt."""
 
     def __init__(self, service=None, mail=None):
-        from todoit import m365, mailhub
+        from todoit import __version__, m365, mailhub, phonehub
         from todoit.core import paths
         from todoit.core.scheduler import Scheduler
         from todoit.core.service import create_service
@@ -97,6 +97,9 @@ class Core:
         self.syncing = False
         self.next_tick = 0.0
         self.next_mail = time.monotonic() + 6
+        self.phonehub = phonehub
+        self.phone = phonehub.PhoneHub(self.service, phonehub.make_account(paths.data_dir()), __version__)
+        self.next_phone = time.monotonic() + 8
 
     # ---- page calls
     def call(self, method: str, args: dict) -> Any:
@@ -110,6 +113,14 @@ class Core:
             return self.service.license_status()
         if method.startswith("m365."):
             return self.m365(method, args)
+        if method == "phone.status":
+            return self.phone.status()
+        if method == "phone.connect":
+            return self.phone.connect(self.phone_bg)
+        if method == "phone.disconnect":
+            return self.phone.disconnect(self.phone_bg)
+        if method == "phone.sync":
+            return self.phone.start(self.phone_bg)
         return self.service.dispatch(method, args)
 
     def tick(self) -> None:
@@ -129,6 +140,15 @@ class Core:
             _inbox.put(("mail", tag, self.mailhub.run(fn, *args), ctx))
         threading.Thread(target=work, daemon=True, name=f"m365-{tag}").start()
         return {"started": True}
+
+    def phone_bg(self, tag: str, fn, *args, **ctx) -> None:
+        def work():
+            _inbox.put(("phone", tag, self.phonehub.run(fn, *args), ctx))
+        threading.Thread(target=work, daemon=True, name=f"phone-{tag}").start()
+
+    def on_phone(self, tag: str, res: dict, ctx: dict) -> None:
+        for e in self.phone.on_result(tag, res, ctx, self.phone_bg):
+            push(e)
 
     def m365(self, method: str, a: dict):
         m = self.mail
@@ -203,6 +223,12 @@ class Core:
         if self.ticking and now >= self.next_tick:
             self.next_tick = now + TICK_S
             self.tick()
+        if now >= self.next_phone:
+            self.next_phone = now + self.phonehub.SYNC_EVERY_MS / 1000
+            try:
+                self.phone.start(self.phone_bg)
+            except Exception:
+                log.exception("phone timer failed")
         if now >= self.next_mail:
             self.next_mail = now + self.mailhub.SYNC_EVERY_MS / 1000
             try:
@@ -247,4 +273,6 @@ def _worker() -> None:
                 _emit({"id": item[1].get("id"), "out": handle(core, item[1])})
             elif item[0] == "mail":
                 core.on_mail(item[1], item[2], item[3])
+            elif item[0] == "phone":
+                core.on_phone(item[1], item[2], item[3])
         core.timers()

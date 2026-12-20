@@ -54,10 +54,10 @@ def _mac():
 KEYCHAIN_MARK = b"todoit-keychain:v1"
 
 
-def _protect(data: bytes) -> bytes:
+def _protect(data: bytes, key: str = "m365") -> bytes:
     mac = _mac()
     if mac is not None:  # Mac: the token cache lives in the login Keychain; the file only points there
-        mac.keychain_set("m365", data)
+        mac.keychain_set(key, data)
         return KEYCHAIN_MARK
     try:
         import win32crypt  # type: ignore
@@ -66,10 +66,10 @@ def _protect(data: bytes) -> bytes:
         return data
 
 
-def _unprotect(data: bytes) -> bytes:
+def _unprotect(data: bytes, key: str = "m365") -> bytes:
     if data == KEYCHAIN_MARK:
         mac = _mac()
-        got = mac.keychain_get("m365") if mac is not None else None
+        got = mac.keychain_get(key) if mac is not None else None
         if not got:
             raise ValueError("sign-in not in the Keychain")
         return bytes(got)
@@ -109,10 +109,13 @@ class M365:
     """Talks to Microsoft Graph for one person. Thread-safe for one worker at a time."""
 
     def __init__(self, data_dir: Path, cid: str | None = None, session: Any = None,
-                 app_factory: Callable[..., Any] | None = None):
+                 app_factory: Callable[..., Any] | None = None, name: str = "m365",
+                 scopes: list[str] | None = None):
         self.data_dir = Path(data_dir)
-        self.cache_path = self.data_dir / "m365.bin"
-        self.info_path = self.data_dir / "m365.json"  # who is signed in, readable without the network
+        self.name = name                     # "m365" = email; "phone" = phone sync (its own sign-in)
+        self.scopes = list(scopes or SCOPES)
+        self.cache_path = self.data_dir / f"{name}.bin"
+        self.info_path = self.data_dir / f"{name}.json"  # who is signed in, readable without the network
         self.cid = client_id() if cid is None else cid
         self._session = session
         self._factory = app_factory
@@ -157,7 +160,7 @@ class M365:
         self._cache = msal.SerializableTokenCache()
         if self.cache_path.exists():
             try:
-                self._cache.deserialize(_unprotect(self.cache_path.read_bytes()).decode("utf-8"))
+                self._cache.deserialize(_unprotect(self.cache_path.read_bytes(), self.name).decode("utf-8"))
             except Exception:
                 log.warning("Microsoft 365 sign-in cache unreadable; starting fresh")
         self._app = msal.PublicClientApplication(self.cid, authority=AUTHORITY, token_cache=self._cache,
@@ -167,13 +170,13 @@ class M365:
     def _save(self) -> None:
         if self._cache is not None and self._cache.has_state_changed:
             self.data_dir.mkdir(parents=True, exist_ok=True)
-            self.cache_path.write_bytes(_protect(self._cache.serialize().encode("utf-8")))
+            self.cache_path.write_bytes(_protect(self._cache.serialize().encode("utf-8"), self.name))
             self._cache.has_state_changed = False
 
     def sign_in(self, hwnd: int | None = None, send: bool = False) -> dict:
         """Opens Microsoft's sign-in (the Windows account picker where available, else the browser).
         send=True also asks to send email as you (for the daily digest)."""
-        scopes = SCOPES + (SEND_SCOPES if send else [])
+        scopes = self.scopes + (SEND_SCOPES if send else [])
         if not self.configured():
             raise RuntimeError("Microsoft 365 isn't set up in this version of ToDo It.")
         with self._lock:
@@ -220,7 +223,7 @@ class M365:
             mac = _mac()
             if mac is not None:
                 try:
-                    mac.keychain_set("m365", b"")  # empty removes it from the Keychain
+                    mac.keychain_set(self.name, b"")  # empty removes it from the Keychain
                 except Exception:
                     pass
             for p in (self.cache_path, self.info_path):
@@ -238,7 +241,7 @@ class M365:
             raise NotSignedIn("Not connected to Microsoft 365.")
         app = self._get_app()
         accounts = app.get_accounts()
-        r = app.acquire_token_silent(scopes or SCOPES, account=accounts[0]) if accounts else None
+        r = app.acquire_token_silent(scopes or self.scopes, account=accounts[0]) if accounts else None
         if not r or "access_token" not in r:
             if scopes == SEND_SCOPES and accounts:
                 raise NeedsPermission("Allow ToDo It to send the digest email: Settings → Notifications → Allow.")
@@ -348,8 +351,8 @@ class M365:
 class FakeM365(M365):
     """Development and tests: a pretend mailbox, no network, no Microsoft account."""
 
-    def __init__(self, data_dir: Path):
-        super().__init__(data_dir, cid="fake")
+    def __init__(self, data_dir: Path, name: str = "m365", scopes: list[str] | None = None):
+        super().__init__(data_dir, cid="fake", name=name, scopes=scopes)
         self.mail: list[dict] = [
             {"id": "m1", "subject": "Q4 numbers", "from": "Dana Ruiz", "at": "2026-12-14T09:12", "conv_id": "c1",
              "msg_id": "<q4@corp.test>", "preview": "Attached are the Q4 numbers for review.", "link": "https://outlook.office.com/mail/m1"},

@@ -42,7 +42,10 @@ function toast(icon, text, undo, open, openLabel = 'Open', sticky = false) {
 }
 const AREA_LIST = new Set(['today', 'week', 'month', 'day', 'tracker.list', 'search', 'insights', 'recap.daily', 'export.excel']);
 function withArea(m, p) { p = p || {}; if (S.area && S.area !== 'all') { if (AREA_LIST.has(m) && p.area === undefined) p = { ...p, area: S.area }; if (m === 'task.create' && p.area === undefined) p = { ...p, area: S.area }; } return p; }
-async function call(m, p) { if (S.lic?.state === 'expired' && PAYWALLED.has(m)) { paywall(); throw new Error('Trial ended'); } try { return await API.call(m, withArea(m, p)); } catch (e) { toast('ti-alert-triangle', e.message); throw e; } }
+async function call(m, p) { if (S.lic?.state === 'expired' && PAYWALLED.has(m)) { paywall(); throw new Error('Trial ended'); } try { const r = await API.call(m, withArea(m, p)); phoneSoon(m); return r; } catch (e) { toast('ti-alert-triangle', e.message); throw e; } }
+// phone sync: a few seconds after a change here, send the new day to the phone (reads don't count)
+const READS = /(^|\.)(list|get|status|search|parse|today|week|month|day|history|pages|insights|suggestions|info|agenda|all)$/;
+function phoneSoon(m) { if (!S.phone?.on || READS.test(m)) return; clearTimeout(phoneSoon.t); phoneSoon.t = setTimeout(() => API.call('phone.sync', {}).catch(() => { }), 4000); }
 
 // ---------- stars ----------
 function stars() { const c = $('#stars'); c.width = innerWidth; c.height = innerHeight; const x = c.getContext('2d'); let r = 7; const R = () => (r = (r * 9301 + 49297) % 233280) / 233280;
@@ -498,9 +501,10 @@ V.settings = async () => {
     <div class="habit"><span style="font-size:13.5px">Guided tour</span><span class="btn" id="tourBtn" style="margin-left:auto">Play tour</span></div>
     <div class="habit"><span style="font-size:13.5px">Theme</span><span class="btn" data-go="themes" style="margin-left:auto">${esc(S.theme)}</span></div></div>
    ${notifyCard()}
+   ${phoneCard()}
    ${m365Card()}
    <div class="glass card"><div class="ct"><i class="ti ti-database"></i>Your data</div>
-    <div style="font-size:12.5px;color:var(--mut);line-height:1.6;margin-bottom:12px">Everything is stored only on this PC. Nothing is uploaded.${S.m365?.signed_in ? ' Microsoft 365 is read only to show replies to emails you attach.' : ''}</div>
+    <div style="font-size:12.5px;color:var(--mut);line-height:1.6;margin-bottom:12px">${S.phone?.on ? 'Everything is stored on this computer. Phone sync keeps a copy of the next two weeks in your own OneDrive for your phone. Nothing goes to ToDo It.' : 'Everything is stored only on this computer. Nothing is uploaded.'}${S.m365?.signed_in ? ' Microsoft 365 is read only to show replies to emails you attach.' : ''}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn" id="openData"><i class="ti ti-folder"></i>Open data folder</span><span class="btn" id="clearSamples"><i class="ti ti-eraser"></i>Remove sample items</span></div></div>
    <div class="glass card"><div class="ct"><i class="ti ti-info-circle"></i>About</div><div class="serif" id="ver" style="font-size:24px;user-select:none">ToDo It ${esc(info.version || '')}</div><div style="font-size:12.5px;color:var(--mut);margin-top:6px">Your second brain. Made with care.</div>
     <div style="font-size:12px;color:var(--dim);margin-top:12px">Shortcuts: <span class="kbd">Ctrl K</span> search · <span class="kbd">Ctrl N</span> new task · <span class="kbd">T M W C N H</span> views</div></div>
@@ -521,6 +525,23 @@ function notifyCard() {
       : !m.can_send ? `<div class="m365tip">One more step: allow ToDo It to send email as you.<br><span class="btn p" id="nAllow" style="margin-top:8px">${S.m365Busy ? '<i class="ti ti-loader-2 spin"></i>Waiting for Microsoft…' : '<i class="ti ti-mail-check"></i>Allow sending'}</span></div>`
       : '<div style="display:flex;gap:8px;margin-top:6px"><span class="btn" id="nTest"><i class="ti ti-send"></i>Send today’s digest now</span></div>') : ''}</div>`;
 }
+function ago(iso) { if (!iso) return 'not yet'; const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; }
+function phoneCard() {
+  const p = S.phone; if (!p || p.configured === false) return '';
+  const head = '<div class="ct"><i class="ti ti-device-mobile"></i>Your phone</div>';
+  if (!p.on) return `<div class="glass card" id="phonec">${head}
+    <div style="font-size:12.5px;color:var(--mut);margin:0 0 12px;line-height:1.55">Your day on your iPhone or Android: today at a glance, habits, quick add and reminders on your phone. It syncs through <b style="color:var(--ink)">your own OneDrive</b>, free with any Microsoft account (no Microsoft 365 needed). Nothing goes to ToDo It.</div>
+    <span class="btn p" id="phIn">${S.phoneBusy ? '<i class="ti ti-loader-2 spin"></i>Waiting for Microsoft…' : '<i class="ti ti-device-mobile"></i>Turn on phone sync'}</span>
+    ${p.error ? `<div class="m365tip"><i class="ti ti-alert-triangle"></i><span>${esc(p.error)}</span></div>` : ''}</div>`;
+  return `<div class="glass card" id="phonec">${head}
+    <div class="serif" style="font-size:22px">Syncing with your phone</div>
+    <div style="font-size:12.5px;color:var(--mut);margin:6px 0 12px;line-height:1.6">${p.via === 'folder' ? esc(p.folder || '') : 'OneDrive · ' + esc(p.account || '')}<br>
+      Updated ${ago(p.last_ok)}${p.phone_seen ? ` · last change from your phone ${ago(p.phone_seen)}` : ''}<br>
+      <span style="color:var(--dim)">On your phone: get <b>ToDo It</b> and sign in with ${p.via === 'folder' ? 'this folder (preview)' : 'this same Microsoft account'}.</span></div>
+    ${p.error ? `<div class="m365tip"><i class="ti ti-alert-triangle"></i><span>${esc(p.error)}</span></div>` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn" id="phSync"><i class="ti ti-refresh"></i>Sync now</span><span class="btn g" id="phOut">Turn off</span></div></div>`;
+}
 function m365Card() {
   const m = S.m365 || {}; if (!m.configured) return '';
   return `<div class="glass card" id="m365c"><div class="ct"><i class="ti ti-brand-office"></i>Microsoft 365</div>
@@ -537,6 +558,10 @@ V.settings.wire = () => {
   const mi = $('#mIn'); if (mi) mi.onclick = () => { if (!S.m365Busy) { m365Connect(); go('settings', false); } };
   const mo = $('#mOut'); if (mo) mo.onclick = () => confirmModal('Disconnect Microsoft 365?', 'Emails you attached stay on your tasks; they just stop picking up new replies. You can connect again any time.', 'Disconnect', () => API.call('m365.disconnect', {}));
   const ms = $('#mSync'); if (ms) ms.onclick = async () => { await API.call('m365.sync', { quiet: false }); toast('ti-refresh', 'Checking for new emails…'); };
+  const pi = $('#phIn'); if (pi) pi.onclick = () => { if (S.phoneBusy) return; S.phoneBusy = true; toast('ti-device-mobile', 'Opening Microsoft sign-in…');
+    API.call('phone.connect', {}).catch(e => { S.phoneBusy = false; toast('ti-alert-triangle', e.message); }); go('settings', false); };
+  const psy = $('#phSync'); if (psy) psy.onclick = async () => { await API.call('phone.sync', {}).catch(() => { }); toast('ti-refresh', 'Syncing with your phone…'); };
+  const po = $('#phOut'); if (po) po.onclick = () => confirmModal('Turn off phone sync?', 'Your phone keeps showing what it last saw but stops getting updates. Nothing on this computer changes. You can turn it back on any time.', 'Turn off', () => API.call('phone.disconnect', {}));
   $('#fxSel').value = localStorage.getItem('todoit.fx') || 'auto';
   $('#fxSel').onchange = e => { const v = e.target.value; localStorage.setItem('todoit.fx', v); localStorage.removeItem('todoit.fxAuto');
     setFx(v === 'lite' ? 'lite' : 'full'); toast('ti-sparkles', v === 'lite' ? 'Smooth mode on' : v === 'full' ? 'Full glass on' : 'Effects set automatically for this PC'); };
@@ -1703,6 +1728,7 @@ async function boot() {
   $$('#areaSw [data-a]').forEach(b => b.onclick = () => setArea(b.dataset.a));
   API.on(ev => { if (ev.type === 'toast') { toast(ev.icon || 'ti-info-circle', ev.text); bellCount(); } if (ev.type === 'changed') { refresh(); if ($('#layer .drawer')) CUR_TASK?.reloadDocs?.(); }
     if (ev.type === 'm365') { S.m365Busy = false; S.m365 = { configured: ev.configured, signed_in: ev.signed_in, account: ev.account, name: ev.name, can_send: ev.can_send }; if (S.view === 'settings') go('settings', false); if ($('#layer .drawer')) CUR_TASK?.reloadDocs?.(); }
+    if (ev.type === 'phone') { S.phoneBusy = false; S.phone = ev; if (S.view === 'settings') go('settings', false); }
     if (ev.type === 'm365.results') S.mailResults?.(ev); if (ev.type === 'license') renderPrem().then(refresh); if (ev.type === 'drag') onDrag(ev); if (ev.type === 'drop') onDrop(ev); });
   const [theme, reduce, tourDone, area] = await Promise.all(['theme', 'reduce_motion', 'tour_done', 'area_filter'].map(k => API.call('settings.get', { key: k }).catch(() => null)));
   S.area = area || 'all'; markArea(); await setTheme(theme || 'Ambiance', false); S.reduce = !!reduce; document.body.classList.toggle('reduce', S.reduce);
@@ -1710,6 +1736,7 @@ async function boot() {
   API.start(); bellCount();
   API.call('app.info', {}).then(i => { S.privacyUrl = i?.privacy_url; }).catch(() => { });
   API.call('m365.status', {}).then(st => { S.m365 = st; }).catch(() => { S.m365 = { configured: false }; });
+  API.call('phone.status', {}).then(st => { S.phone = st; }).catch(() => { S.phone = { configured: false }; });
   API.call('settings.get', { key: 'autolink' }).then(v => { S.autolink = v !== false; }).catch(() => { });
   if (!document.documentElement.classList.contains('fx-lite') && (localStorage.getItem('todoit.fx') || 'auto') === 'auto') {
     const info = await API.call('app.info', {}).catch(() => null); S.privacyUrl = info?.privacy_url; if (info?.remote) setFx('lite', true); }

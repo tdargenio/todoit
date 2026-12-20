@@ -1,0 +1,109 @@
+import { CormorantGaramond_500Medium, CormorantGaramond_500Medium_Italic, CormorantGaramond_600SemiBold } from '@expo-google-fonts/cormorant-garamond';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
+import { Feather } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
+import { useFonts } from 'expo-font';
+import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
+import React, { useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Capture } from './src/Capture';
+import { ConnectScreen } from './src/screens/Connect';
+import { HabitsScreen } from './src/screens/Habits';
+import { SettingsScreen } from './src/screens/Settings';
+import { TodayScreen } from './src/screens/Today';
+import { UpcomingScreen } from './src/screens/Upcoming';
+import { StoreProvider, useStore } from './src/store';
+import { C, F } from './src/theme';
+import { Backdrop, Glass, Serif, tap } from './src/ui';
+
+type Tab = 'today' | 'upcoming' | 'habits' | 'settings';
+const TABS: { key: Tab; label: string; icon: keyof typeof Feather.glyphMap }[] = [
+  { key: 'today', label: 'Today', icon: 'sun' },
+  { key: 'upcoming', label: 'Upcoming', icon: 'calendar' },
+  { key: 'habits', label: 'Habits', icon: 'activity' },
+  { key: 'settings', label: 'Settings', icon: 'settings' },
+];
+
+function Shell() {
+  const { ready, mode, snap, syncing, error } = useStore();
+  const [tab, setTab] = useState<Tab>('today');
+  const [capture, setCapture] = useState(false);
+  const insets = useSafeAreaInsets();
+
+  if (!ready) return <ActivityIndicator color={C.ac} style={{ flex: 1 }} />;
+  if (mode === 'none') return <ConnectScreen />;
+  if (!snap) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
+        {tab === 'settings' ? <SettingsScreen /> : (
+          <Glass>
+            <Serif style={{ fontSize: 30 }}>Looking for your computer…</Serif>
+            <Text style={s.wait}>
+              {error || 'On your computer, open ToDo It → Settings → Your phone → Turn on phone sync, with the same Microsoft account. Your day shows up here a moment later.'}
+            </Text>
+            {syncing ? <ActivityIndicator color={C.ac} style={{ marginTop: 16, alignSelf: 'flex-start' }} /> : null}
+            <Pressable onPress={() => setTab('settings')}><Text style={[s.wait, { color: C.ac }]}>Settings</Text></Pressable>
+          </Glass>
+        )}
+      </View>
+    );
+  }
+
+  const tabs1 = TABS.slice(0, 2);
+  const tabs2 = TABS.slice(2);
+  const TabBtn = ({ t }: { t: (typeof TABS)[number] }) => (
+    <Pressable onPress={() => { tap(); setTab(t.key); }} style={s.tab} hitSlop={6}>
+      <Feather name={t.icon} size={21} color={tab === t.key ? C.ac : C.dim} />
+      <Text style={[s.tabText, tab === t.key && { color: C.ac }]}>{t.label}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={{ flex: 1 }}>
+      {tab === 'today' ? <TodayScreen /> : tab === 'upcoming' ? <UpcomingScreen /> : tab === 'habits' ? <HabitsScreen /> : <SettingsScreen />}
+      <View style={[s.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+        {Platform.OS === 'ios' ? <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} /> : null}
+        <LinearGradient colors={['rgba(3,16,34,0.82)', 'rgba(0,5,15,0.96)']} style={StyleSheet.absoluteFill} />
+        {tabs1.map((t) => <TabBtn key={t.key} t={t} />)}
+        <Pressable onPress={() => { tap(); setCapture(true); }} style={s.plus} accessibilityLabel="Add a task">
+          <LinearGradient colors={['#26F0FF', '#00A9C9']} style={[StyleSheet.absoluteFill, { borderRadius: 28 }]} />
+          <Feather name="plus" size={28} color="#00151F" />
+        </Pressable>
+        {tabs2.map((t) => <TabBtn key={t.key} t={t} />)}
+      </View>
+      <Capture open={capture} onClose={() => setCapture(false)} />
+    </View>
+  );
+}
+
+export default function App() {
+  const [loaded] = useFonts({
+    CormorantGaramond_500Medium, CormorantGaramond_500Medium_Italic, CormorantGaramond_600SemiBold,
+    Inter_400Regular, Inter_500Medium, Inter_600SemiBold,
+  });
+  return (
+    <SafeAreaProvider>
+      <View style={{ flex: 1, backgroundColor: C.bg }}>
+        <StatusBar style="light" />
+        <Backdrop />
+        {loaded ? (
+          <StoreProvider><Shell /></StoreProvider>
+        ) : (
+          <ActivityIndicator color={C.ac} style={{ flex: 1 }} />
+        )}
+      </View>
+    </SafeAreaProvider>
+  );
+}
+
+const s = StyleSheet.create({
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-around', paddingTop: 10, borderTopWidth: 1, borderTopColor: C.line, overflow: 'visible' },
+  tab: { alignItems: 'center', flex: 1 },
+  tabText: { fontFamily: F.sansMed, fontSize: 11, color: C.dim, marginTop: 4 },
+  plus: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginTop: -26,
+    shadowColor: C.ac, shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  wait: { fontFamily: F.sans, color: C.mut, fontSize: 14.5, lineHeight: 21, marginTop: 12 },
+});

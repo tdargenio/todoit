@@ -76,9 +76,90 @@ def m365_call(method: str, p: dict):
     return {"started": True}
 
 
+PHONE = None
+
+
+def phone():
+    """Phone sync in the preview: a folder plays the cloud, and /phone-cloud/ serves it to the
+    phone app's web preview (mobile/, "Try with this computer")."""
+    global PHONE
+    from todoit import phonehub
+    if PHONE is None:
+        PHONE = phonehub.PhoneHub(SERVICE, phonehub.make_account(paths.data_dir()), "dev")
+    return PHONE
+
+
+def phone_dir() -> Path:
+    return paths.data_dir() / "phone-cloud"
+
+
+def phone_call(method: str, p: dict):
+    h = phone()
+    if method == "phone.status":
+        return h.status()
+    if method == "phone.connect":
+        h.use_folder(str(phone_dir()))
+    elif method == "phone.disconnect":
+        h.turn_off()
+        PENDING_EVENTS.append({"type": "phone", **h.status()})
+        return {"started": True}
+    if h.status()["on"]:
+        out = h.sync_now()
+        PENDING_EVENTS.extend(out.pop("events"))
+    PENDING_EVENTS.append({"type": "phone", **h.status()})
+    return {"started": True}
+
+
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
+
+    def end_headers(self):
+        if self.path.startswith("/phone-cloud/"):
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, PUT, DELETE, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.end_headers()
+
+    def _phone_file(self) -> Path | None:
+        rel = self.path.split("?")[0][len("/phone-cloud/"):]
+        if not rel or ".." in rel or "\\" in rel:
+            return None
+        return phone_dir() / rel
+
+    def do_GET(self):
+        if not self.path.startswith("/phone-cloud/"):
+            return super().do_GET()
+        f = self._phone_file()
+        if f is not None and self.path.rstrip("/").endswith("/ops"):
+            raw = json.dumps(sorted(x.name for x in f.glob("*.json")) if f.exists() else []).encode()
+        elif f is not None and f.is_file():
+            raw = f.read_bytes()
+        else:
+            self.send_response(404)
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_PUT(self):
+        f = self._phone_file() if self.path.startswith("/phone-cloud/") else None
+        if f is None:
+            self.send_response(404)
+            self.end_headers()
+            return
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+        self.send_response(204)
+        self.end_headers()
 
     def do_POST(self):
         global SERVICE
@@ -89,6 +170,8 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 if body["method"] == "__tick":
                     PENDING_EVENTS.extend(Scheduler(SERVICE).tick(datetime.now()) or [])
+                    if phone().status()["on"]:   # the preview syncs with the phone preview on every tick
+                        PENDING_EVENTS.extend(phone().sync_now()["events"])
                     data = PENDING_EVENTS[:]
                     PENDING_EVENTS.clear()
                 elif body["method"] == "app.pick_save":
@@ -100,6 +183,8 @@ class Handler(SimpleHTTPRequestHandler):
                     data = None  # no native dialogs in the browser preview
                 elif body["method"].startswith("m365."):
                     data = m365_call(body["method"], body.get("payload") or {})
+                elif body["method"].startswith("phone."):
+                    data = phone_call(body["method"], body.get("payload") or {})
                 elif body["method"].startswith(("window.", "app.")):
                     data = {"version": "dev", "data_dir": str(paths.data_dir()), "dev": True}
                 else:

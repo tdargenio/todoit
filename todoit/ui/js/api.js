@@ -26,7 +26,7 @@
     } else {
       const r = await fetch('/api', { method: 'POST', body: JSON.stringify({ method, payload }) });
       raw = await r.text();
-      if (method.startsWith('m365.')) setTimeout(() => window.__devTick?.(), 50); // preview: deliver its events now
+      if (method.startsWith('m365.') || method.startsWith('phone.')) setTimeout(() => window.__devTick?.(), 50); // preview: deliver its events now
     }
     const out = JSON.parse(raw);
     if (!out.ok) throw new Error(out.error || 'Something went wrong');

@@ -1,0 +1,129 @@
+"""Phone sync: the snapshot the phone reads and the actions it sends back. A folder plays the cloud."""
+import json
+
+import pytest
+
+from todoit import m365, phonehub
+from todoit.core import phonesync
+
+
+@pytest.fixture
+def cloud(tmp_path):
+    return tmp_path / "cloud"
+
+
+@pytest.fixture
+def hub(svc, tmp_path, cloud):
+    h = phonehub.PhoneHub(svc, m365.FakeM365(tmp_path / "data", name="phone", scopes=phonehub.PHONE_SCOPES), "24.0.15")
+    h.use_folder(str(cloud))
+    return h
+
+
+def snap(cloud):
+    return json.loads((cloud / phonesync.SNAPSHOT).read_text(encoding="utf-8"))
+
+
+def send(cloud, name, *ops):
+    d = cloud / phonesync.OPS_DIR
+    d.mkdir(parents=True, exist_ok=True)
+    (d / name).write_text(json.dumps({"phone": "iphone-test", "ops": list(ops)}), encoding="utf-8")
+
+
+def test_snapshot_has_two_weeks_with_repeats_worked_out(svc, hub, cloud):
+    svc.capture("Call Mom tomorrow 3pm")
+    svc.capture("Water the plants every Sunday")
+    hub.sync_now()
+    s = snap(cloud)
+    assert s["v"] == phonesync.SNAPSHOT_VERSION and s["today"] == "2026-12-16"
+    assert len(s["days"]) == phonesync.DAYS
+    titles = {d["date"]: [i["title"] for i in d["items"]] for d in s["days"]}
+    assert "Call Mom" in titles["2026-12-17"]
+    assert "Water the plants" in titles["2026-12-20"] and "Water the plants" in titles["2026-12-27"]
+    assert (cloud / phonesync.HUB).exists()
+
+
+def test_phone_capture_is_parsed_on_the_computer(svc, hub, cloud):
+    send(cloud, "p1-1.json", phonesync.new_op("capture", text="Pay rent every Friday at 9am"))
+    out = hub.sync_now()
+    assert any(e.get("type") == "changed" for e in out["events"])
+    items = [o for d in snap(cloud)["days"] for o in d["items"] if o["title"] == "Pay rent"]
+    assert items and items[0]["time"] == "09:00" and items[0]["recurring"]
+    assert not list((cloud / phonesync.OPS_DIR).glob("*.json"))  # applied files are removed
+
+
+def test_complete_and_habit_from_phone(svc, hub, cloud):
+    t = svc.capture("Buy milk")["tasks"][0]
+    h = svc.habits_create("Drink water")
+    send(cloud, "p1-2.json", phonesync.new_op("complete", id=t["id"], occ=t.get("occ"), done=True),
+         phonesync.new_op("habit", id=h["id"], date="2026-12-16", on=True))
+    hub.sync_now()
+    s = snap(cloud)
+    today = s["days"][0]["items"]
+    assert [i for i in today if i["title"] == "Buy milk"][0]["done"]
+    assert s["habits"][0]["done_today"] and s["habits"][0]["log"][-1]
+
+
+def test_same_task_ticked_unticked_ticked_again_all_apply(svc, hub, cloud):
+    t = svc.capture("Buy milk")["tasks"][0]
+    for n, done in enumerate([True, False, True]):
+        send(cloud, f"t{n}.json", phonesync.new_op("complete", id=t["id"], occ=t.get("occ"), done=done))
+        hub.sync_now()
+        item = [i for i in snap(cloud)["days"][0]["items"] if i["title"] == "Buy milk"][0]
+        assert item["done"] is done
+    op = phonesync.new_op("complete", id=t["id"], done=True)
+    assert op["id"] == t["id"] and op["oid"] != t["id"]
+
+
+def test_resent_batch_is_not_applied_twice(svc, hub, cloud):
+    h = svc.habits_create("Read")
+    op = phonesync.new_op("habit", id=h["id"], date="2026-12-16", on=True)
+    send(cloud, "a.json", op)
+    hub.sync_now()
+    send(cloud, "b.json", op)          # the phone sent it again (e.g. no network ack)
+    hub.sync_now()
+    assert snap(cloud)["habits"][0]["done_today"]
+    cap = phonesync.new_op("capture", text="Renew passport")
+    send(cloud, "c.json", cap)
+    hub.sync_now()
+    send(cloud, "d.json", cap)
+    hub.sync_now()
+    assert sum(1 for i in svc.inbox_list() + svc.today()["items"] if i["title"] == "Renew passport") == 1
+
+
+def test_bad_or_stale_actions_never_block(svc, hub, cloud):
+    (cloud / phonesync.OPS_DIR).mkdir(parents=True)
+    (cloud / phonesync.OPS_DIR / "junk.json").write_text("not json", encoding="utf-8")
+    send(cloud, "gone.json", phonesync.new_op("complete", id="no-such-task", done=True))
+    hub.sync_now()
+    assert not list((cloud / phonesync.OPS_DIR).glob("*.json"))
+    assert hub.status()["error"] is None
+
+
+def test_reminders_for_timed_and_advance(svc, hub, cloud):
+    t = svc.capture("Dentist tomorrow 2pm")["tasks"][0]
+    svc.task_update(t["id"], {"remind": True, "reminders": [3]})
+    svc.capture("Quarterly taxes on Dec 22")
+    hub.sync_now()
+    rs = snap(cloud)["reminders"]
+    assert any(r["title"] == "Dentist" and r["at"] == "2026-12-17T14:00" for r in rs)
+    assert all(r["at"] > "2026-12-16T09:30" for r in rs)       # nothing in the past
+
+
+def test_unchanged_snapshot_is_not_uploaded_again(svc, hub, cloud):
+    hub.sync_now()
+    first = (cloud / phonesync.SNAPSHOT).stat().st_mtime_ns
+    (cloud / phonesync.SNAPSHOT).write_text("{}", encoding="utf-8")   # if it were re-sent, this would be replaced
+    hub.sync_now()
+    assert (cloud / phonesync.SNAPSHOT).read_text(encoding="utf-8") == "{}"
+    svc.capture("Something new")
+    hub.sync_now()
+    assert snap(cloud)["v"] == 1 and first
+
+
+def test_onedrive_needs_its_own_sign_in(svc, tmp_path):
+    h = phonehub.PhoneHub(svc, m365.FakeM365(tmp_path / "data", name="phone", scopes=phonehub.PHONE_SCOPES))
+    assert not h.status()["on"]
+    evs = h.apply_sign_in(phonehub.run(h.net_sign_in, None))
+    assert h.status()["on"] and h.status()["via"] == "onedrive"
+    assert any(e.get("type") == "toast" for e in evs)
+    assert (tmp_path / "data" / "phone.bin").exists() and not (tmp_path / "data" / "m365.bin").exists()

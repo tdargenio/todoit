@@ -15,7 +15,8 @@ WINDOW_METHODS = {"window.titlebar", "app.info", "app.open_data_folder",
                   "app.pick_save", "app.pick_file", "app.pick_folder", "app.pick_files", "app.pick", "app.reveal", "app.open_path",
                   "license.purchase",
                   "m365.status", "m365.connect", "m365.disconnect", "m365.search", "m365.attach", "m365.sync",
-                  "m365.allow_send", "m365.digest_now"}
+                  "m365.allow_send", "m365.digest_now",
+                  "phone.status", "phone.connect", "phone.disconnect", "phone.sync"}
 
 
 class Bridge(QObject):

@@ -19,7 +19,7 @@ from PySide6.QtWidgets import QApplication, QGraphicsOpacityEffect, QMainWindow,
 from todoit import __version__
 from todoit.bridge import Bridge
 from todoit.dropper import DropCatcher
-from todoit import m365, mailhub
+from todoit import m365, mailhub, phonehub
 from todoit.core import paths
 from todoit.core.scheduler import Scheduler
 
@@ -129,6 +129,7 @@ class Page(QWebEnginePage):
 class MainWindow(QMainWindow):
     purchase_done = Signal(str)  # emitted from the purchase worker thread, handled on the UI thread
     mail_done = Signal(object)  # Microsoft 365 worker results, handled on the UI thread
+    phone_done = Signal(object)  # phone sync worker results, handled on the UI thread
 
     def __init__(self, service, scheduler: Scheduler):
         super().__init__()
@@ -181,6 +182,10 @@ class MainWindow(QMainWindow):
             "m365.sync": self._m365_sync,
             "m365.allow_send": self._m365_allow_send,
             "m365.digest_now": lambda: self._m365_digest(force=True),
+            "phone.status": lambda: self.phone.status(),
+            "phone.connect": lambda: self.phone.connect(self._phone_bg, int(self.winId())),
+            "phone.disconnect": lambda: self.phone.disconnect(self._phone_bg),
+            "phone.sync": lambda: self.phone.start(self._phone_bg),
         }, parent=self)
         # Microsoft 365: attached emails follow their thread (read-only, on a worker thread)
         self.mail = mailhub.MailHub(service, m365.make(paths.data_dir()), self.bridge.push,
@@ -192,6 +197,15 @@ class MainWindow(QMainWindow):
         self._mail_timer.timeout.connect(lambda: (self._m365_sync(quiet=True), self._m365_digest()))
         self._mail_timer.start()
         QTimer.singleShot(6000, lambda: (self._m365_sync(quiet=True), self._m365_digest()))
+        # phone sync: the phone app reads a snapshot from the person's own OneDrive and sends back taps
+        from todoit import __version__
+        self.phone = phonehub.PhoneHub(service, phonehub.make_account(paths.data_dir()), __version__)
+        self.phone_done.connect(self._on_phone)
+        self._phone_timer = QTimer(self)
+        self._phone_timer.setInterval(phonehub.SYNC_EVERY_MS)
+        self._phone_timer.timeout.connect(lambda: self.phone.start(self._phone_bg))
+        self._phone_timer.start()
+        QTimer.singleShot(8000, lambda: self.phone.start(self._phone_bg))
         self.purchase_done.connect(self._on_purchase_done)
         self.channel = QWebChannel(self.page)
         self.channel.registerObject("api", self.bridge)
@@ -306,6 +320,19 @@ class MainWindow(QMainWindow):
         return {"status": "started"}
 
     @Slot(str)
+    # ---- phone sync (network on a worker thread, database on this one)
+    def _phone_bg(self, tag: str, fn, *args, **ctx):
+        import threading
+
+        def work():
+            self.phone_done.emit((tag, phonehub.run(fn, *args), ctx))
+        threading.Thread(target=work, daemon=True, name=f"phone-{tag}").start()
+
+    def _on_phone(self, payload):
+        tag, res, ctx = payload
+        for e in self.phone.on_result(tag, res, ctx, self._phone_bg):
+            self.bridge.push(e)
+
     # ---- Microsoft 365 (network on a worker thread, database on this one)
     def _mail_bg(self, tag: str, fn, *args, **ctx):
         import threading
