@@ -1,4 +1,4 @@
-# Store listing copy: v24.0.14.0
+# Store listing copy: v24.0.15.0
 
 Paste these into Partner Center → your app → the new submission → **Store listings → English (United States)**.
 

@@ -1,9 +1,9 @@
-# Publishing v24.0.14.0 to the Microsoft Store
+# Publishing v24.0.15.0 to the Microsoft Store
 
 Everything here happens in **Partner Center** (partner.microsoft.com → Apps and games → *To-Do It: A Smarter To-Do List/Planner*). You do the clicking; the files are ready.
 
 Ready files:
-- Package: `release\v24.0.14.0\ToDoIt_24.0.14.0_x64.msix`. It's unsigned; the Store signs it.
+- Package: `release\v24.0.15.0\ToDoIt_24.0.15.0_x64.msix`. It's unsigned; the Store signs it.
 - Listing text: `store\LISTING.md`
 - Screenshots: `store\screenshots\` (10 images, 1920×1080)
 
@@ -44,7 +44,7 @@ Ready files:
    - Support contact info: your support email.
 4. **Age ratings:** re-answer the questionnaire if it asks; it should be unchanged.
 5. **Packages:**
-   - Upload `ToDoIt_24.0.14.0_x64.msix`.
+   - Upload `ToDoIt_24.0.15.0_x64.msix`.
    - **Remove the old 23.0.3.0 package from this submission**, so every customer gets v24.
    - Partner Center should accept the package with no identity errors: it has the same name, publisher and app ID as v23.
    - **Device families:** Windows 10/11 Desktop. The minimum version is 10.0.17763 (Windows 10 1809), the same as before.
@@ -73,10 +73,10 @@ Ready files:
 ## Rebuilding the package later
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build_msix.ps1 -Version 24.0.14.0
+powershell -ExecutionPolicy Bypass -File packaging\build_msix.ps1 -Version 24.0.15.0
 ```
 
-- **The version must go up every time you upload** (24.0.13.0, 24.0.14.0, …).
+- **The version must go up every time you upload** (24.0.14.0, 24.0.15.0, …).
 - **The script runs all the tests first** and stops if any fail.
 
 ## Remaking the screenshots
