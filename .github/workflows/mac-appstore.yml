@@ -1,0 +1,101 @@
+# The Mac App Store version of ToDo It, built, signed and uploaded to App Store Connect on a
+# GitHub Mac (same steps as codemagic.yaml, which needs Codemagic build minutes).
+# Started by hand: Actions > Mac App Store upload > Run workflow.
+# The build shows up in App Store Connect > TestFlight (macOS). App Review is the owner's step.
+#
+# Repository secrets (Settings > Secrets and variables > Actions), set once by the owner:
+#   CERTIFICATE_PRIVATE_KEY      the RSA key in C:\Users\tdarg\ToDoIt-signing\codemagic_mac_key
+#                                (the same one Codemagic has, so the same certificates are reused)
+#   ASC_ISSUER_ID                App Store Connect > Users and Access > Integrations > Issuer ID
+#   ASC_KEY_ID                   the API key's Key ID
+#   ASC_PRIVATE_KEY              the whole AuthKey_XXXX.p8 file
+name: Mac App Store upload
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Upload to App Store Connect (off = build and sign only)"
+        type: boolean
+        default: true
+jobs:
+  appstore:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      BUNDLE_ID: com.tdargenio.todoit
+      APP_STORE_APPLE_ID: "6849720529"
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.ASC_KEY_ID }}
+      APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: |
+          for s in APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_IDENTIFIER APP_STORE_CONNECT_PRIVATE_KEY CERTIFICATE_PRIVATE_KEY; do
+            [ -n "${!s}" ] || { echo "::error::Missing repository secret for $s (see the top of this file)"; exit 1; }
+          done
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | grep -v -i beta | sort -V | tail -1)"
+          xcodebuild -version
+          brew install xcodegen
+          pipx install codemagic-cli-tools || pip install codemagic-cli-tools
+      - name: Python, core and libraries
+        run: bash mac/scripts/prepare.sh
+      - name: Xcode project
+        run: cd mac && xcodegen generate
+      - name: Signing (Mac App Distribution + Mac Installer Distribution)
+        run: |
+          set -e
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --platform MAC_OS --type MAC_APP_STORE \
+            --certificate-key=@env:CERTIFICATE_PRIVATE_KEY --create
+          CERTS="$HOME/Library/Developer/Xcode/UserData/Certificates"
+          app-store-connect certificates list --type MAC_INSTALLER_DISTRIBUTION \
+            --certificate-key=@env:CERTIFICATE_PRIVATE_KEY --save || true
+          if ! ls "$CERTS" 2>/dev/null | grep -qi installer; then
+            echo "No installer certificate for this key yet - creating one"
+            app-store-connect certificates create --type MAC_INSTALLER_DISTRIBUTION \
+              --certificate-key=@env:CERTIFICATE_PRIVATE_KEY --save
+          fi
+          keychain add-certificates
+          security find-identity -v
+          xcode-project use-profiles --project mac/ToDoIt.xcodeproj
+      - name: Build number (one more than the last one uploaded)
+        run: |
+          LAST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" --platform MAC_OS 2>/dev/null || echo 0)
+          NEXT=$(( ${LAST:-0} + 1 ))
+          [ "$NEXT" -lt "$GITHUB_RUN_NUMBER" ] && NEXT=$GITHUB_RUN_NUMBER
+          echo "Build number: $NEXT"
+          echo "MAC_BUILD=$NEXT" >> "$GITHUB_ENV"
+      - name: Archive and make the signed .pkg
+        run: |
+          set -e
+          xcodebuild -project mac/ToDoIt.xcodeproj -scheme ToDoIt -configuration Release \
+            -archivePath build/ToDoIt.xcarchive CURRENT_PROJECT_VERSION="$MAC_BUILD" archive > archive.log 2>&1 \
+            || { grep -E "error:" archive.log | head -60; exit 1; }
+          APP="build/ToDoIt.xcarchive/Products/Applications/ToDo It.app"
+          codesign --verify --deep --strict "$APP"
+          codesign -dvv "$APP" 2>&1 | grep -E "Authority|TeamIdentifier" | head -3
+          # no command-line pythons inside (App Store rule 90296)
+          if ls -d "$APP/Contents/Frameworks/Python.framework/Versions/"*/bin 2>/dev/null; then echo "::error::python binaries still inside"; exit 1; fi
+          mkdir -p build/export
+          INSTALLER=$(security find-identity -v | grep -o '"3rd Party Mac Developer Installer[^"]*"' | head -1 | tr -d '"')
+          [ -n "$INSTALLER" ] || INSTALLER=$(security find-identity -v | grep -o '"Mac Installer Distribution[^"]*"' | head -1 | tr -d '"')
+          echo "Installer identity: $INSTALLER"
+          xcrun productbuild --component "$APP" /Applications build/unsigned.pkg
+          xcrun productsign --sign "$INSTALLER" build/unsigned.pkg "build/export/ToDo It.pkg"
+          pkgutil --check-signature "build/export/ToDo It.pkg" | head -6
+          ls -la build/export
+      - name: Upload to App Store Connect
+        if: ${{ inputs.upload }}
+        run: app-store-connect publish --path "build/export/ToDo It.pkg"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-appstore
+          path: |
+            build/export/*.pkg
+            archive.log
