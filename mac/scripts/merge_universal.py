@@ -16,6 +16,12 @@ for f in out.rglob("*"):
         sys.exit(f"no Intel build of {f.relative_to(out)}")
     if filecmp.cmp(f, twin, shallow=False):
         continue
+    archs = lambda p: set(subprocess.run(["lipo", "-archs", str(p)], capture_output=True, text=True, check=True).stdout.split())
+    have = archs(f)
+    if "x86_64" in have and "arm64" in have:  # already universal (a universal2 wheel)
+        continue
+    if archs(twin) <= have:
+        sys.exit(f"{f.relative_to(out)}: no Intel code to add")
     tmp = f.with_suffix(f.suffix + ".universal")
     subprocess.run(["lipo", "-create", str(f), str(twin), "-output", str(tmp)], check=True)
     tmp.replace(f)

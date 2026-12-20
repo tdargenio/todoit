@@ -149,6 +149,13 @@ def status(settings_get: Getter, settings_set: Setter, now: datetime, *,
                 return {**_result("active", 0), "via": "code"}
         except Exception:
             pass
+        if is_mac_store() and store_query is None:
+            # Mac App Store: the free week is Apple's introductory offer on the subscription, so
+            # there's no countdown here. Not subscribed = "offer": look around, start the free week.
+            info = settings_get("apple_store")
+            if isinstance(info, dict) and info.get("addon_active"):
+                return _result("active", 0)
+            return {**_result("expired", 0), "offer": True}
         packaged = is_packaged() if packaged is None else packaged
         frozen = is_frozen() if frozen is None else frozen
         days_left = local_trial_days_left(settings_get, settings_set, now)
@@ -162,12 +169,7 @@ def status(settings_get: Getter, settings_set: Setter, now: datetime, *,
             return _result("dev", days_left)
 
         try:
-            if store_query is None and is_mac_store():
-                info = settings_get("apple_store")  # written by the Mac app from StoreKit
-                if not isinstance(info, dict):
-                    raise RuntimeError("App Store status not known yet")
-            else:
-                info = (store_query or query_store)()
+            info = (store_query or query_store)()
         except Exception:
             cached = settings_get(CACHE_KEY)
             if isinstance(cached, dict) and cached.get("state") in ("trial", "active", "expired"):

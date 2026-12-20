@@ -40,10 +40,11 @@ def test_mac_store_uses_apple_status_and_no_access_codes(svc, tmp_path, monkeypa
     monkeypatch.setenv("TODOIT_MAS", "1")
     assert licensing.is_packaged() and licensing.is_mac_store()
     assert licensing.code_valid("9T3U-TR2A-TRHZ") is False   # Apple: unlock only through in-app purchase
-    assert svc.license_status()["state"] == "trial"
+    first = svc.license_status()   # the free week is Apple's offer: nothing counts down here
+    assert (first["state"], first.get("offer")) == ("expired", True)
     core = _core(svc, tmp_path)
     assert core.call("license.apple", {"active": True})["state"] == "active"
-    assert core.call("license.apple", {"active": False})["state"] == "trial"
+    assert core.call("license.apple", {"active": False}).get("offer") is True
 
 
 def test_windows_still_accepts_the_access_code(monkeypatch):

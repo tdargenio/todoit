@@ -485,12 +485,12 @@ V.settings = async () => {
   const NK = ['notify_inapp', 'notify_start', 'notify_due', 'notify_late', 'digest_email'];
   const [lic, info, ...nv] = await Promise.all([call('license.status', {}), API.call('app.info', {}).catch(() => ({})), ...NK.map(key => call('settings.get', { key }))]);
   S.nset = Object.fromEntries(NK.map((k, i) => [k, nv[i] == null ? k !== 'digest_email' : !!nv[i]]));
-  const st = { trial: `Free trial · ${lic.days_left} days left`, active: lic.via === 'code' ? 'Work access · active' : 'Premium · active', expired: 'Trial ended', dev: `Developer build · ${lic.days_left} trial days left` }[lic.state] || lic.state;
+  const st = { trial: `Free trial · ${lic.days_left} days left`, active: lic.via === 'code' ? 'Work access · active' : 'Premium · active', expired: lic.offer ? 'Try it free for a week' : 'Trial ended', dev: `Developer build · ${lic.days_left} trial days left` }[lic.state] || lic.state;
   return `<div class="eyebrow">Settings</div><div class="h1 s" style="margin-bottom:22px">Make it <em>yours</em>.</div>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:18px">
    <div class="glass card ins"><div class="ct" style="color:var(--gold)"><i class="ti ti-crown" style="color:var(--gold)"></i>Membership</div><div class="serif" style="font-size:26px">${esc(st)}</div>
-    <div style="font-size:12.5px;color:var(--mut);margin:8px 0 14px;line-height:1.5">Everything is included: unlimited tasks, notes, habits, all ${THEMES.length} themes and on-device learning. ${lic.via === 'code' ? 'Unlocked with an access code. Nothing to pay.' : `${esc(lic.price)} after your 7-day trial${API.mac ? '. Renews monthly until you cancel in your Apple Account settings.' : ', cancel any time in the Microsoft Store.'}`}</div>
-    ${lic.state === 'active' ? '' : '<button class="gbtn" id="buy" style="width:auto;padding:9px 18px">Keep everything</button>'}
+    <div style="font-size:12.5px;color:var(--mut);margin:8px 0 14px;line-height:1.5">Everything is included: unlimited tasks, notes, habits, all ${THEMES.length} themes and on-device learning. ${lic.via === 'code' ? 'Unlocked with an access code. Nothing to pay.' : `${API.mac ? `Free for 7 days, then ${esc(lic.price)}. Payment is charged to your Apple Account when the free week ends, and the subscription renews monthly until you cancel at least 24 hours before the end of the period in your Apple Account settings.` : `${esc(lic.price)} after your 7-day trial, cancel any time in the Microsoft Store.`}`}</div>
+    ${lic.state === 'active' ? '' : `<button class="gbtn" id="buy" style="width:auto;padding:9px 18px">${lic.offer ? 'Start free week' : 'Keep everything'}</button>`}
     ${API.mac ? `<div class="maclegal"><span class="lnk" id="restore">Restore purchases</span> · <span class="lnk" data-url="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Terms of Use</span> · <span class="lnk" data-url="${esc(info.privacy_url || '')}">Privacy Policy</span>${lic.state === 'active' && lic.via !== 'code' ? ' · <span class="lnk" id="manageSub">Manage subscription</span>' : ''}</div>` : ''}</div>
    <div class="glass card"><div class="ct"><i class="ti ti-adjustments"></i>Experience</div>
     <label class="habit" style="cursor:pointer"><span style="font-size:13.5px">Visual effects<small style="display:block;color:var(--mut);font-size:11.5px;margin-top:2px">Smooth mode turns off the glass blur. Best for work PCs and remote desktop.</small></span><select class="inp" id="fxSel" style="margin-left:auto;width:190px"><option value="auto">Automatic</option><option value="full">Full glass</option><option value="lite">Smooth (fastest)</option></select></label>
@@ -576,14 +576,18 @@ const MACHINE = () => API.mac ? 'Mac' : 'PC';
 // After the trial: everything stays viewable and checkable; creating new things asks to subscribe.
 const PAYWALLED = new Set(['task.create', 'inbox.add', 'habits.create', 'notes.save_notebook', 'export.excel']);
 function paywall() {
+  const offer = !!S.lic?.offer, price = esc(S.lic?.price || '$4.99/month');
   const m = layer(`<div style="text-align:center"><div class="pwc"><i class="ti ti-crown"></i></div>
-    <div class="eyebrow" style="margin-top:14px">Your free week is over</div>
-    <div class="serif" style="font-size:34px;line-height:1.1;margin:8px 0 10px">Keep your second brain.</div>
-    <div style="color:var(--mut);font-size:13.5px;line-height:1.55">Everything you added is safe, and you can still open and check off all of it. Subscribe to keep adding, tracking and exporting.</div></div>
-    <div class="pwl">${['Unlimited tasks, tracker items, notes and habits', 'Reminders before every due date', 'Excel export, all ' + THEMES.length + ' themes, on-device learning', 'Cancel any time in your Microsoft account'].map(t => `<div><i class="ti ti-check"></i>${t}</div>`).join('')}</div>
-    <div style="text-align:center"><span class="btn p" id="pwBuy" style="padding:12px 26px;font-size:14px"><i class="ti ti-crown"></i>Subscribe · ${esc(S.lic?.price || '$4.99/month')}</span>
-    <div><span class="btn g" id="pwNo" style="margin-top:10px">Not now</span></div></div>`, 'modal');
+    <div class="eyebrow" style="margin-top:14px">${offer ? 'Try everything free for a week' : 'Your free week is over'}</div>
+    <div class="serif" style="font-size:34px;line-height:1.1;margin:8px 0 10px">${offer ? 'Build your second brain.' : 'Keep your second brain.'}</div>
+    <div style="color:var(--mut);font-size:13.5px;line-height:1.55">${offer ? `Start your free week to add tasks, tracker items, notes and habits. Then ${price}, cancel any time.` : 'Everything you added is safe, and you can still open and check off all of it. Subscribe to keep adding, tracking and exporting.'}</div></div>
+    <div class="pwl">${['Unlimited tasks, tracker items, notes and habits', 'Reminders before every due date', 'Excel export, all ' + THEMES.length + ' themes, on-device learning', API.mac ? 'Cancel any time in your Apple Account settings' : 'Cancel any time in your Microsoft account'].map(t => `<div><i class="ti ti-check"></i>${t}</div>`).join('')}</div>
+    <div style="text-align:center"><span class="btn p" id="pwBuy" style="padding:12px 26px;font-size:14px"><i class="ti ti-crown"></i>${offer ? `Start free week · then ${price}` : `Subscribe · ${price}`}</span>
+    <div><span class="btn g" id="pwNo" style="margin-top:10px">Not now</span></div>
+    ${API.mac ? `<div class="maclegal">Renews monthly until cancelled. <span class="lnk" id="pwRestore">Restore purchases</span> · <span class="lnk" data-url="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Terms of Use</span> · <span class="lnk" data-url="${esc(S.privacyUrl || '')}">Privacy Policy</span></div>` : ''}</div>`, 'modal');
   $('#pwBuy').onclick = buy; $('#pwNo').onclick = closeLayer;
+  const r = $('#pwRestore'); if (r) r.onclick = () => { closeLayer(); toast('ti-refresh', 'Checking your App Store purchases…'); API.call('license.restore', {}).catch(() => { }); };
+  $$('#layer .maclegal [data-url]').forEach(x => x.onclick = () => x.dataset.url && API.call('app.open_path', { target: x.dataset.url }).catch(() => { }));
 }
 
 // =====================================================================
@@ -1600,7 +1604,8 @@ async function renderPrem() {
   const lic = await call('license.status', {}).catch(() => null); S.lic = lic; const el = $('#prem'); if (!lic) { el.style.display = 'none'; return; }
   if (lic.state === 'active') { el.innerHTML = lic.via === 'code' ? `<div class="t">WORK ACCESS</div><div class="h">Unlocked</div><div class="s">Everything is included on this PC.</div>` : `<div class="t">PREMIUM</div><div class="h">Thank you</div><div class="s">Everything is unlocked.</div>`; return; }
   const left = Math.max(0, lic.days_left ?? 0), pct = Math.round(100 * (7 - left) / 7);
-  el.innerHTML = `<div class="t">${lic.state === 'expired' ? 'TRIAL ENDED' : 'PREMIUM TRIAL'}</div><div class="h">${lic.state === 'expired' ? 'Keep your second brain' : `${left} day${left === 1 ? '' : 's'} remaining`}</div>
+  el.innerHTML = lic.offer ? `<div class="t">PREMIUM</div><div class="h">Try it free</div><div class="s">7 days free, then ${esc(lic.price)}. Cancel any time.</div><button class="gbtn" id="premBuy">Start free week</button>`
+   : `<div class="t">${lic.state === 'expired' ? 'TRIAL ENDED' : 'PREMIUM TRIAL'}</div><div class="h">${lic.state === 'expired' ? 'Keep your second brain' : `${left} day${left === 1 ? '' : 's'} remaining`}</div>
    <div class="s">${lic.state === 'expired' ? `Your data is safe. Subscribe for ${esc(lic.price)} to keep adding.` : `Everything unlocked. ${esc(lic.price)} after.`}</div><div class="bar"><div style="width:${pct}%"></div></div><button class="gbtn" id="premBuy">${lic.state === 'expired' ? 'Subscribe' : 'Keep everything'}</button>`;
   $('#premBuy').onclick = buy;
 }
@@ -1702,10 +1707,11 @@ async function boot() {
   S.area = area || 'all'; markArea(); await setTheme(theme || 'Ambiance', false); S.reduce = !!reduce; document.body.classList.toggle('reduce', S.reduce);
   __t.settings = Math.round(performance.now()); await go('today'); __t.today = Math.round(performance.now()); await renderPrem(); if (S.lic?.state === 'expired' && tourDone) setTimeout(paywall, 900); API.call('inbox.list', {}).then(i => $('#cInbox').textContent = i.length || '').catch(() => { });
   API.start(); bellCount();
+  API.call('app.info', {}).then(i => { S.privacyUrl = i?.privacy_url; }).catch(() => { });
   API.call('m365.status', {}).then(st => { S.m365 = st; }).catch(() => { S.m365 = { configured: false }; });
   API.call('settings.get', { key: 'autolink' }).then(v => { S.autolink = v !== false; }).catch(() => { });
   if (!document.documentElement.classList.contains('fx-lite') && (localStorage.getItem('todoit.fx') || 'auto') === 'auto') {
-    const info = await API.call('app.info', {}).catch(() => null); if (info?.remote) setFx('lite', true); }
+    const info = await API.call('app.info', {}).catch(() => null); S.privacyUrl = info?.privacy_url; if (info?.remote) setFx('lite', true); }
   document.fonts?.load?.('16px Caveat').catch(() => { }); // sticky-note font, so the first pop-up doesn't stall loading it
   if (!tourDone) { await tour(0, true); }
   await Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 1200))]);

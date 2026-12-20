@@ -1,48 +1,53 @@
 {
-  "identifier" : "6F1C2A10",
-  "nonRenewingSubscriptions" : [],
-  "products" : [],
-  "settings" : {
-    "_applicationInternalID" : "",
-    "_developerTeamID" : "2S26N9UF9X",
-    "_failTransactionsEnabled" : false,
-    "_locale" : "en_US",
-    "_storefront" : "USA",
-    "_storeKitErrors" : []
+  "identifier": "6F1C2A10",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_applicationInternalID": "",
+    "_developerTeamID": "2S26N9UF9X",
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
   },
-  "subscriptionGroups" : [
+  "subscriptionGroups": [
     {
-      "id" : "2A7D41C3",
-      "localizations" : [],
-      "name" : "ToDo It Premium",
-      "subscriptions" : [
+      "id": "2A7D41C3",
+      "localizations": [],
+      "name": "ToDo It Premium",
+      "subscriptions": [
         {
-          "adHocOffers" : [],
-          "codeOffers" : [],
-          "displayPrice" : "4.99",
-          "familyShareable" : false,
-          "groupNumber" : 1,
-          "internalID" : "9B2E7F15",
-          "introductoryOffer" : null,
-          "localizations" : [
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "4.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "9B2E7F15",
+          "introductoryOffer": {
+            "internalID": "5C8D2E44",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
             {
-              "description" : "Everything in ToDo It, every month",
-              "displayName" : "ToDo It Premium",
-              "locale" : "en_US"
+              "description": "Everything in ToDo It, every month",
+              "displayName": "ToDo It Premium",
+              "locale": "en_US"
             }
           ],
-          "productID" : "com.tdargenio.todoit.premium.monthly",
-          "recurringSubscriptionPeriod" : "P1M",
-          "referenceName" : "ToDo It Premium Monthly",
-          "subscriptionGroupID" : "2A7D41C3",
-          "type" : "RecurringSubscription",
-          "winbackOffers" : []
+          "productID": "com.tdargenio.todoit.premium.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "ToDo It Premium Monthly",
+          "subscriptionGroupID": "2A7D41C3",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
         }
       ]
     }
   ],
-  "version" : {
-    "major" : 4,
-    "minor" : 0
+  "version": {
+    "major": 4,
+    "minor": 0
   }
 }

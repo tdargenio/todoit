@@ -1,0 +1,70 @@
+# Codemagic: the Mac App Store version of ToDo It, built and signed on Codemagic's Macs.
+# Start it by hand in Codemagic ("Start new build", workflow "Mac · App Store").
+# One-time setup (owner): mac/APP_STORE_STEPS.md.
+#
+# It builds a signed .pkg and uploads it to App Store Connect, where it shows up in TestFlight
+# for Mac. Sending it to App Review is your own step in App Store Connect.
+workflows:
+  mac-appstore:
+    name: Mac · App Store
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      # the same App Store Connect API key the iPhone apps use (Team settings > Integrations)
+      app_store_connect: M4TH App Store Connect
+    environment:
+      groups:
+        # CERTIFICATE_PRIVATE_KEY: the RSA key Codemagic uses to make / find the Mac signing certificates
+        - mac_signing
+      vars:
+        BUNDLE_ID: com.tdargenio.todoit
+        # the number App Store Connect gives the app (App Information > Apple ID); fill it in once the app exists
+        APP_STORE_APPLE_ID: "0"
+      xcode: latest
+    scripts:
+      - name: Tools
+        script: brew install xcodegen
+      - name: Python, core and libraries
+        script: bash mac/scripts/prepare.sh
+      - name: Xcode project
+        script: cd mac && xcodegen generate
+      - name: Signing (Mac App Distribution + Mac Installer Distribution)
+        script: |
+          set -e
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --platform MAC_OS --type MAC_APP_STORE \
+            --certificate-key=@env:CERTIFICATE_PRIVATE_KEY --create
+          app-store-connect certificates list --type MAC_INSTALLER_DISTRIBUTION \
+            --certificate-key=@env:CERTIFICATE_PRIVATE_KEY --save \
+          || app-store-connect certificates create --type MAC_INSTALLER_DISTRIBUTION \
+            --certificate-key=@env:CERTIFICATE_PRIVATE_KEY --save
+          keychain add-certificates
+          xcode-project use-profiles --project mac/ToDoIt.xcodeproj
+      - name: Build number (one more than the last one uploaded)
+        script: |
+          LAST=0
+          if [ "$APP_STORE_APPLE_ID" != "0" ]; then
+            LAST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" --platform MAC_OS 2>/dev/null || echo 0)
+          fi
+          NEXT=$(( ${LAST:-0} + 1 ))
+          [ "$NEXT" -lt "$BUILD_NUMBER" ] && NEXT=$BUILD_NUMBER
+          echo "Build number: $NEXT"
+          echo "MAC_BUILD=$NEXT" >> $CM_ENV
+      - name: Archive and export the signed .pkg
+        script: |
+          set -e
+          xcodebuild -project mac/ToDoIt.xcodeproj -scheme ToDoIt -configuration Release \
+            -archivePath build/ToDoIt.xcarchive CURRENT_PROJECT_VERSION="$MAC_BUILD" archive > archive.log 2>&1 \
+            || { grep -E "error:" archive.log | head -60; exit 1; }
+          xcodebuild -exportArchive -archivePath build/ToDoIt.xcarchive -exportPath build/export \
+            -exportOptionsPlist "$HOME/export_options.plist" > export.log 2>&1 \
+            || { tail -60 export.log; exit 1; }
+          ls -la build/export
+    artifacts:
+      - build/export/*.pkg
+      - archive.log
+      - export.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false   # uploads only; testing and App Review are yours in App Store Connect
