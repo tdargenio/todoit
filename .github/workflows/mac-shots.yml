@@ -1,0 +1,52 @@
+# Mac App Store screenshots: builds the app (ad-hoc signed, sandboxed, like Mac check), fills it
+# with the store demo data (packaging/store_demo_data.py), opens it with --shots and keeps
+# 2880x1800 JPEGs of the main views. Started by hand: Actions > Mac screenshots > Run workflow.
+name: Mac screenshots
+on:
+  workflow_dispatch:
+jobs:
+  shots:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: brew install xcodegen
+      - name: Python, core and libraries
+        run: bash mac/scripts/prepare.sh
+      - name: Xcode project
+        run: cd mac && xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project mac/ToDoIt.xcodeproj -scheme ToDoIt -configuration Release \
+            -derivedDataPath build/dd CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            build 2>&1 | grep -E "error:|\*\* BUILD" || true
+          test -d "build/dd/Build/Products/Release/ToDo It.app"
+      - name: Demo data and screenshots
+        run: |
+          APP="build/dd/Build/Products/Release/ToDo It.app"
+          D="$HOME/Library/Containers/com.tdargenio.todoit/Data/Library/Application Support/ToDoIt"
+          # first launch makes the sandbox container, then quits
+          "$APP/Contents/MacOS/ToDo It" --smoke &
+          for i in $(seq 1 75); do sleep 1; kill -0 $! 2>/dev/null || break; done; kill $! 2>/dev/null || true
+          test -d "$D"
+          rm -rf "$D"/*
+          python packaging/store_demo_data.py "$D"
+          "$APP/Contents/MacOS/ToDo It" --shots &
+          for i in $(seq 1 140); do sleep 1; kill -0 $! 2>/dev/null || break; done; kill $! 2>/dev/null || true
+          ls -la "$D"
+          mkdir -p shots
+          for f in "$D"/shot-*.png; do
+            sips -s format jpeg -s formatOptions 92 -z 1800 2880 "$f" --out "shots/$(basename "$f" .png).jpg" > /dev/null
+          done
+          sips -g pixelWidth -g pixelHeight shots/*.jpg
+          test "$(ls shots | wc -l)" -ge 5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-shots
+          path: shots/

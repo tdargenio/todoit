@@ -34,6 +34,7 @@ ACCESS_CODE_KEY = "access_code"
 ACCESS_SALT = "5bf6a434d66eb5cf"
 ACCESS_HASHES = {
     "064ddf56daa2d7ee3d84c4fb677d31140f22178f1acb75213d40d79aa2e2bd5b",  # work code 1
+    "5698a74db38a1b9c3f7fafd185aaa35a512e6a8d844af466124c476321f4c92d",  # simple code (5 taps on the version)
 }
 
 Getter = Callable[[str], Any]

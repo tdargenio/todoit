@@ -50,3 +50,9 @@ def test_code_not_stored_in_plain_text_in_the_app():
     import pathlib
     src = pathlib.Path(licensing.__file__).read_text(encoding="utf-8")
     assert licensing.normalize_code(GOOD) not in src.replace("-", "")
+
+
+def test_the_simple_code_free_unlocks_too():
+    assert licensing.code_valid("FREE")
+    assert licensing.code_valid(" free ")
+    assert not licensing.code_valid("FREEE")

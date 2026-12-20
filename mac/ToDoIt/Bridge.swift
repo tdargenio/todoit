@@ -10,6 +10,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
     private var revealed = false
     private var buying = false
     private let smoke = ProcessInfo.processInfo.arguments.contains("--smoke")
+    private let shots = ProcessInfo.processInfo.arguments.contains("--shots")   // App Store screenshots (GitHub)
 
     static var dataDir: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("ToDoIt")
@@ -42,6 +43,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
             w.animator().alphaValue = 1
         }
         if smoke { runSmoke() }
+        if shots { runShots() }
     }
 
     // ---- native methods (the Windows app's window hooks)
@@ -166,6 +168,35 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
         """
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.web?.evaluateJavaScript(js, completionHandler: nil) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 60) { NSApp.terminate(nil) }
+    }
+
+    /// --shots: the window at 1440x900, each main view saved as a 2880x1800 picture in the data folder.
+    private func runShots() {
+        window?.setContentSize(NSSize(width: 1440, height: 900))
+        window?.center()
+        let views = ["today", "tracker", "week", "cal", "habits", "ins", "notes"]
+        let dir = Bridge.dataDir
+        var i = 0
+        func next() {
+            guard i < views.count else { NSApp.terminate(nil); return }
+            let v = views[i]; i += 1
+            let n = i
+            web?.evaluateJavaScript("go('\(v)', false); 1") { _, _ in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    let cfg = WKSnapshotConfiguration()
+                    cfg.snapshotWidth = 2880
+                    self.web?.takeSnapshot(with: cfg) { img, _ in
+                        if let img, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+                           let png = rep.representation(using: .png, properties: [:]) {
+                            try? png.write(to: dir.appendingPathComponent("shot-\(n)-\(v).png"))
+                        }
+                        next()
+                    }
+                }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { next() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 120) { NSApp.terminate(nil) }
     }
 
     private func saveSmoke(_ r: [String: Any]) {

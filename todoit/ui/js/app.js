@@ -556,7 +556,7 @@ V.settings.wire = () => {
 };
 function accessCode() {
   layer(`<div class="eyebrow">Access code</div><div class="serif" style="font-size:28px;margin:6px 0 14px">Enter your code</div>
-    <input class="inp" id="acIn" placeholder="XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" style="letter-spacing:2px;text-transform:uppercase;font-size:16px">
+    <input class="inp" id="acIn" placeholder="Code" autocomplete="off" spellcheck="false" style="letter-spacing:2px;text-transform:uppercase;font-size:16px">
     <div id="acErr" style="color:var(--red,#ff6b6b);font-size:12.5px;min-height:18px;margin-top:8px"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><span class="btn g" id="acNo">Cancel</span><span class="btn p" id="acOk">Unlock</span></div>`, 'modal');
   const go_ = async () => { const v = $('#acIn').value.trim(); if (!v) return $('#acIn').focus();
