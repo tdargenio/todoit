@@ -40,6 +40,14 @@ workflows:
             --certificate-key=@env:CERTIFICATE_PRIVATE_KEY --save
           keychain add-certificates
           xcode-project use-profiles --project mac/ToDoIt.xcodeproj
+          # use-profiles writes an ad-hoc export file for Mac; make it an App Store export
+          PB=/usr/libexec/PlistBuddy; P="$HOME/export_options.plist"
+          $PB -c "Set :method app-store-connect" "$P" 2>/dev/null || $PB -c "Add :method string app-store-connect" "$P"
+          $PB -c "Delete :installerSigningCertificate" "$P" 2>/dev/null || true
+          $PB -c "Add :installerSigningCertificate string 3rd Party Mac Developer Installer" "$P"
+          $PB -c "Delete :destination" "$P" 2>/dev/null || true
+          $PB -c "Add :destination string export" "$P"
+          cat "$P"
       - name: Build number (one more than the last one uploaded)
         script: |
           LAST=0
