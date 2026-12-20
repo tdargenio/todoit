@@ -54,6 +54,8 @@ workflows:
           $PB -c "Add :installerSigningCertificate string 3rd Party Mac Developer Installer" "$P"
           $PB -c "Delete :destination" "$P" 2>/dev/null || true
           $PB -c "Add :destination string export" "$P"
+          $PB -c "Delete :uploadSymbols" "$P" 2>/dev/null || true
+          $PB -c "Add :uploadSymbols bool false" "$P"
           cat "$P"
       - name: Build number (one more than the last one uploaded)
         script: |
@@ -73,12 +75,19 @@ workflows:
             || { grep -E "error:" archive.log | head -60; exit 1; }
           xcodebuild -exportArchive -archivePath build/ToDoIt.xcarchive -exportPath build/export \
             -exportOptionsPlist "$HOME/export_options.plist" > export.log 2>&1 \
-            || { tail -60 export.log; exit 1; }
+            || { tail -60 export.log
+                 # Xcode's own distribution log has the real reason (productbuild, signing, ...)
+                 for f in $(ls -d "$TMPDIR"/ToDoIt_*.xcdistributionlogs 2>/dev/null); do
+                   grep -h -i -B2 -A12 "error\|failed\|productbuild" "$f"/IDEDistribution*.log | tail -150
+                   cp -R "$f" build/ 2>/dev/null || true
+                 done
+                 exit 1; }
           ls -la build/export
     artifacts:
       - build/export/*.pkg
       - archive.log
       - export.log
+      - build/*.xcdistributionlogs
     publishing:
       app_store_connect:
         auth: integration
