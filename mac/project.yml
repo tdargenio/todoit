@@ -89,6 +89,9 @@ targets:
           [ "$CODE_SIGNING_ALLOWED" = "NO" ] && exit 0
           RES="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
           FW="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/Python.framework"
+          # Python runs inside the app, so the framework's own command-line pythons aren't needed, and
+          # the App Store refuses any program in the app that isn't sandboxed (error 90296)
+          rm -rf "$FW"/Versions/*/bin "$FW"/Versions/*/Resources/Python.app
           sign() { /usr/bin/codesign --force --sign "$ID" -o runtime --timestamp=none --preserve-metadata=identifier,entitlements,flags --generate-entitlement-der "$1"; }
           find "$RES/app_packages" "$RES/app" "$FW" -type f \( -name "*.so" -o -name "*.dylib" \) | while read -r f; do sign "$f"; done
           /usr/bin/codesign --force --sign "$ID" -o runtime --timestamp=none "$FW/Versions/Current"
