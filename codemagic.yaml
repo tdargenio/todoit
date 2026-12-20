@@ -77,15 +77,17 @@ workflows:
           xcodebuild -project mac/ToDoIt.xcodeproj -scheme ToDoIt -configuration Release \
             -archivePath build/ToDoIt.xcarchive CURRENT_PROJECT_VERSION="$MAC_BUILD" archive > archive.log 2>&1 \
             || { grep -E "error:" archive.log | head -60; exit 1; }
-          xcodebuild -exportArchive -archivePath build/ToDoIt.xcarchive -exportPath build/export \
-            -exportOptionsPlist "$HOME/export_options.plist" > export.log 2>&1 \
-            || { tail -60 export.log
-                 # Xcode's own distribution log has the real reason (productbuild, signing, ...)
-                 for f in $(ls -d "$TMPDIR"/ToDoIt_*.xcdistributionlogs 2>/dev/null); do
-                   grep -h -i -B2 -A12 "error\|failed\|productbuild" "$f"/IDEDistribution*.log | tail -150
-                   cp -R "$f" build/ 2>/dev/null || true
-                 done
-                 exit 1; }
+          # The .pkg the way Codemagic's macOS guide does it: the archive's app is already signed
+          # (Apple Distribution + the App Store profile); wrap it and sign it with productsign.
+          APP="build/ToDoIt.xcarchive/Products/Applications/ToDo It.app"
+          codesign --verify --deep --strict "$APP" && codesign -dvv "$APP" 2>&1 | grep -E "Authority|TeamIdentifier" | head -3
+          mkdir -p build/export
+          INSTALLER=$(security find-identity -v | grep -o '"3rd Party Mac Developer Installer[^"]*"' | head -1 | tr -d '"')
+          [ -z "$INSTALLER" ] && INSTALLER=$(security find-identity -v | grep -o '"Mac Installer Distribution[^"]*"' | head -1 | tr -d '"')
+          echo "Installer identity: $INSTALLER"
+          xcrun productbuild --component "$APP" /Applications build/unsigned.pkg
+          xcrun productsign --sign "$INSTALLER" build/unsigned.pkg "build/export/ToDo It.pkg"
+          pkgutil --check-signature "build/export/ToDo It.pkg" | head -6
           ls -la build/export
     artifacts:
       - build/export/*.pkg
