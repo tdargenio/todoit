@@ -551,7 +551,8 @@ V.settings.wire = () => {
   // Work access code: deliberately unlabelled. Click the version 5 times quickly to open it.
   // Not in the Mac App Store app: Apple allows unlocking only through its in-app purchase.
   let taps = [];
-  if (!API.mac) $('#ver').onclick = () => { const t = Date.now(); taps = taps.filter(x => t - x < 3000).concat(t); if (taps.length >= 5) { taps = []; accessCode(); } };
+  // 5 taps on the version: Windows asks for an access code; the Mac opens Apple's Redeem Code sheet (offer codes)
+  $('#ver').onclick = () => { const t = Date.now(); taps = taps.filter(x => t - x < 3000).concat(t); if (taps.length >= 5) { taps = []; API.mac ? API.call('license.offer_code', {}).catch(() => {}) : accessCode(); } };
 };
 function accessCode() {
   layer(`<div class="eyebrow">Access code</div><div class="serif" style="font-size:28px;margin:6px 0 14px">Enter your code</div>

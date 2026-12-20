@@ -94,6 +94,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
                 if let t = text[st] { self.emit(Core.json(["type": "toast", "icon": "ti-crown", "text": t])) }
                 await Store.shared.report(purchase: st)
             }
+        case "license.offer_code":   // 5 taps on the version (Mac): Apple's Redeem Code sheet
+            ok(["status": "started"])
+            Task { @MainActor in Store.shared.redeem() }
         case "license.restore":
             ok(["status": "started"])
             Task { @MainActor in

@@ -34,11 +34,18 @@ workflows:
           keychain initialize
           app-store-connect fetch-signing-files "$BUNDLE_ID" --platform MAC_OS --type MAC_APP_STORE \
             --certificate-key=@env:CERTIFICATE_PRIVATE_KEY --create
+          # the .pkg installer certificate: reuse the one made with this key, or make it once
+          CERTS="$HOME/Library/Developer/Xcode/UserData/Certificates"
           app-store-connect certificates list --type MAC_INSTALLER_DISTRIBUTION \
-            --certificate-key=@env:CERTIFICATE_PRIVATE_KEY --save \
-          || app-store-connect certificates create --type MAC_INSTALLER_DISTRIBUTION \
-            --certificate-key=@env:CERTIFICATE_PRIVATE_KEY --save
+            --certificate-key=@env:CERTIFICATE_PRIVATE_KEY --save || true
+          if ! ls "$CERTS" 2>/dev/null | grep -qi installer; then
+            echo "No installer certificate for this key yet - creating one"
+            app-store-connect certificates create --type MAC_INSTALLER_DISTRIBUTION \
+              --certificate-key=@env:CERTIFICATE_PRIVATE_KEY --save
+          fi
+          ls -la "$CERTS"
           keychain add-certificates
+          security find-identity -v "$(keychain get-default 2>/dev/null | tail -1)" || security find-identity -v
           xcode-project use-profiles --project mac/ToDoIt.xcodeproj
           # use-profiles writes an ad-hoc export file for Mac; make it an App Store export
           PB=/usr/libexec/PlistBuddy; P="$HOME/export_options.plist"

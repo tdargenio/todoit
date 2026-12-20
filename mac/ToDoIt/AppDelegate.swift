@@ -40,7 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.backgroundColor = NSColor(hex: "#00050F")
         window.appearance = NSAppearance(named: .darkAqua)
         window.minSize = NSSize(width: 1180, height: 720)   // the layout's smallest size (same as Windows); fits every MacBook
-        window.contentView = web
+        let host = NSViewController()   // a view controller, so StoreKit can show its sheets (offer codes)
+        web.frame = NSRect(x: 0, y: 0, width: 1440, height: 900)
+        host.view = web
+        window.contentViewController = host
         window.setFrameAutosaveName("ToDoItMain")
         if !window.setFrameUsingName("ToDoItMain") {
             if let screen = NSScreen.main?.visibleFrame {
