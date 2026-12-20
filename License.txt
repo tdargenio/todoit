@@ -1,0 +1,47 @@
+DOTT Task Management System - License Agreement
+
+END USER LICENSE AGREEMENT (EULA)
+
+IMPORTANT: PLEASE READ THIS LICENSE CAREFULLY BEFORE USING THIS SOFTWARE.
+
+1. License Grant
+You are granted a non-exclusive, non-transferable license to use the DOTT 
+software on a single computer for personal or business use.
+
+2. Restrictions
+You may not:
+- Reverse engineer, decompile, or disassemble the software
+- Modify or create derivative works
+- Rent, lease, or sublicense the software
+- Remove any proprietary notices from the software
+
+3. Copyright
+The software and all accompanying materials are copyrighted and owned by 
+the developer. All rights not expressly granted are reserved.
+
+4. Disclaimer of Warranty
+THIS SOFTWARE IS PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND, EITHER 
+EXPRESSED OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE IMPLIED WARRANTIES 
+OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.
+
+5. Limitation of Liability
+IN NO EVENT SHALL THE DEVELOPER BE LIABLE FOR ANY DAMAGES WHATSOEVER 
+(INCLUDING, WITHOUT LIMITATION, DAMAGES FOR LOSS OF BUSINESS PROFITS, 
+BUSINESS INTERRUPTION, LOSS OF BUSINESS INFORMATION, OR OTHER PECUNIARY 
+LOSS) ARISING OUT OF THE USE OF OR INABILITY TO USE THIS SOFTWARE.
+
+6. Data Storage
+Your task data is stored locally in "dynamic_todo2.db". We recommend 
+regular backups. The developer is not responsible for data loss.
+
+7. Updates
+Future updates may be provided at the developer's discretion.
+
+8. Termination
+This license is effective until terminated. You may terminate it by 
+destroying the software and all copies.
+
+By installing this software, you acknowledge that you have read this 
+license, understand it, and agree to be bound by its terms and conditions.
+
+For questions or support: [Your Email or Website Here]

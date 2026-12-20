@@ -1,0 +1,8 @@
+{
+  "script": "packaging/trailer/demo.js",
+  "out": "build/trailer/frames",
+  "size": [1920, 1080],
+  "fps": 30,
+  "start_ms": 7000,
+  "max_frames": 3000
+}

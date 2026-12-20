@@ -1,0 +1,60 @@
+{
+  "out": "store/screenshots",
+  "size": [
+    1920,
+    1080
+  ],
+  "start_ms": 7000,
+  "shots": [
+    {
+      "name": "01-today",
+      "js": "document.querySelector('.nav[data-v=today]').click()",
+      "wait": 2200
+    },
+    {
+      "name": "02-tracker",
+      "js": "document.querySelector('.nav[data-v=tracker]').click();setTimeout(()=>document.querySelector('.tbar [data-f=recurring]').click(),700)",
+      "wait": 2600
+    },
+    {
+      "name": "03-task-panel",
+      "js": "[...document.querySelectorAll('.ttable .tr[data-id]')].find(r=>r.textContent.includes('Quarterly sales'))?.click()",
+      "wait": 2200
+    },
+    {
+      "name": "04-tracker-board",
+      "js": "document.querySelector('#layer').innerHTML='';document.querySelector('.tbar [data-f=all]').click();setTimeout(()=>document.querySelector('#areaSw [data-a=work]').click(),400);setTimeout(()=>document.querySelector('[data-mode=board]').click(),1000)",
+      "wait": 2800
+    },
+    {
+      "name": "05-week",
+      "js": "document.querySelector('[data-mode=table]')?.click();document.querySelector('#areaSw [data-a=all]').click();setTimeout(()=>document.querySelector('.nav[data-v=week]').click(),500)",
+      "wait": 2600
+    },
+    {
+      "name": "06-calendar",
+      "js": "document.querySelector('.nav[data-v=cal]').click()",
+      "wait": 2200
+    },
+    {
+      "name": "07-notes",
+      "js": "document.querySelector('.nav[data-v=notes]').click()",
+      "wait": 2600
+    },
+    {
+      "name": "08-insights",
+      "js": "document.querySelector('.nav[data-v=ins]').click()",
+      "wait": 2200
+    },
+    {
+      "name": "09-themes",
+      "js": "document.querySelector('.nav[data-v=themes]').click()",
+      "wait": 2200
+    },
+    {
+      "name": "10-brain",
+      "js": "document.querySelector('.nav[data-v=brain]').click()",
+      "wait": 2200
+    }
+  ]
+}

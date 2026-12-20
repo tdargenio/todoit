@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ToDo It</title>
+<script>
+/* Visual effects: "lite" drops the live blur, which is very slow on PCs without graphics
+   acceleration (remote desktop, VDI, locked-down work PCs). Decided before the first paint. */
+(function () {
+  var pref = localStorage.getItem('todoit.fx') || 'auto', lite = pref === 'lite';
+  if (pref === 'auto') {
+    try {
+      var gl = document.createElement('canvas').getContext('webgl');
+      var info = gl && gl.getExtension('WEBGL_debug_renderer_info');
+      var r = gl ? String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '') : '';
+      lite = !gl || /swiftshader|software|basic render|llvmpipe|microsoft basic/i.test(r) || localStorage.getItem('todoit.fxAuto') === 'lite';
+    } catch (e) { lite = true; }
+  }
+  if (lite) document.documentElement.classList.add('fx-lite');
+})();
+</script>
+<link rel="stylesheet" href="assets/tabler/tabler-icons.min.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="cover" style="position:fixed;inset:0;z-index:999;background:radial-gradient(ellipse at 30% 20%,#06223a,#00050F 70%);display:grid;place-items:center;transition:opacity .35s ease">
+  <div style="display:flex;align-items:center;gap:14px;color:#EAF6FF;font:500 30px/1 Georgia,'Times New Roman',serif">
+    <div style="width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,#19E3FF,#0A6C9E);display:grid;place-items:center;box-shadow:0 0 30px rgba(25,227,255,.35)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#00121f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div>ToDo It</div>
+</div>
+<canvas id="stars"></canvas>
+<div class="amb"></div>
+<div class="app">
+  <aside class="side">
+    <div class="logo"><div class="mark"><i class="ti ti-check"></i></div><div><b>ToDo It</b><small>SECOND BRAIN</small></div></div>
+    <div class="sec">PLAN</div>
+    <div class="nav" data-v="today"><i class="ti ti-sun-high"></i>Today<span class="cnt" id="cToday"></span></div>
+    <div class="nav" data-v="tracker"><i class="ti ti-list-check"></i>Tracker<span class="k">M</span></div>
+    <div class="nav" data-v="week"><i class="ti ti-layout-columns"></i>Week<span class="k">W</span></div>
+    <div class="nav" data-v="cal"><i class="ti ti-calendar-month"></i>Calendar<span class="k">C</span></div>
+    <span id="cInbox" hidden></span>
+    <div class="sec">CAPTURE</div>
+    <div class="nav" data-v="notes"><i class="ti ti-notebook"></i>Notes<span class="k">N</span></div>
+    <div class="nav" data-v="habits"><i class="ti ti-flame"></i>Habits<span class="k">H</span></div>
+    <div class="sec">YOU</div>
+    <div class="nav" data-v="ins"><i class="ti ti-chart-arcs"></i>Insights</div>
+    <div class="nav" data-v="themes"><i class="ti ti-palette"></i>Themes<span class="cnt" id="cThemes"></span></div>
+    <div class="nav" data-v="settings"><i class="ti ti-settings"></i>Settings</div>
+    <div class="prem" id="prem"></div>
+    <div class="help" id="replay"><i class="ti ti-help-circle"></i>Take the tour again</div>
+  </aside>
+  <main class="main">
+    <div class="top">
+      <div class="search glass" id="search"><i class="ti ti-search"></i>Search or jump anywhere<span class="kbd">Ctrl K</span></div>
+      <div class="seg glass" id="areaSw"><span class="btn" data-a="all">All</span><span class="btn" data-a="work"><i class="ti ti-briefcase"></i>Work</span><span class="btn" data-a="personal"><i class="ti ti-home"></i>Personal</span></div>
+      <div style="flex:1"></div>
+      <div class="chip glass ftimer" id="focusT" title="Focus timer"><i class="ti ti-hourglass-high"></i><span id="focusTx">Focus</span></div>
+      <div class="chip glass bell" id="bell" title="Reminders"><i class="ti ti-bell"></i><span id="bellDot"></span></div>
+      <div class="chip glass"><span class="dot"></span>Saved on this PC</div>
+      <div class="chip glass" style="font-family:'JetBrains Mono'" id="clock"></div>
+    </div>
+    <div class="view" id="view"></div>
+  </main>
+</div>
+<div id="layer"></div>
+<div id="tour" style="display:none"><div id="spot"></div><div id="tip"></div></div>
+<div id="toasts"></div>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script src="js/themes.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

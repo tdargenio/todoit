@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Identity, publisher and Application Id MUST stay as below: they match the live Store app,
+     so v24 installs as an update over v23.0.3.0. Only the version changes ({VERSION}). -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+         xmlns:desktop7="http://schemas.microsoft.com/appx/manifest/desktop/windows10/7"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap desktop desktop7 rescap">
+  <Identity Name="tdargenio.dott" Publisher="CN=E55A8EB8-525E-4000-A68C-D185DDBAC20B" Version="{VERSION}" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>To-Do It: A Smarter To-Do List/Planner</DisplayName>
+    <PublisherDisplayName>tdargenio</PublisherDisplayName>
+    <Description>Your second brain for work and life: a master tracker for recurring deadlines and filings, plain-English capture, week planning, reminders, paper-style notes and habits, all private on your PC.</Description>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Applications>
+    <Application Id="DOTTVFour" Executable="ToDoIt.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements BackgroundColor="transparent" DisplayName="To-Do It" Description="To-Do It: your second brain"
+        Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" Square310x310Logo="Assets\Square310x310Logo.png" Square71x71Logo="Assets\Square71x71Logo.png" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#00050F" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- v23 put a shortcut on the desktop; keep that behaviour so updated users still find the app -->
+        <desktop7:Extension Category="windows.shortcut">
+          <desktop7:Shortcut File="[{Desktop}]\To-Do It.lnk" Icon="[{Package}]\ToDoIt.exe" />
+        </desktop7:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>
