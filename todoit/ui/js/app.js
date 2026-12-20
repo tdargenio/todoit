@@ -1733,7 +1733,7 @@ boot();
 // Mac app: Mac words and keys everywhere ("this Mac", ⌘K), without touching every template
 if (API.mac) {
   document.documentElement.classList.add('mac');
-  const MAC_WORDS = [[/\bthis PC\b/g, 'this Mac'], [/\bwork PCs\b/g, 'work computers'], [/\bCtrl ([A-Z]|Enter)\b/g, '⌘ $1'], [/\bPress Ctrl\b/g, 'Press ⌘'], [/\bExplorer\b/g, 'Finder']];
+  const MAC_WORDS = [[/\bthis PC\b/g, 'this Mac'], [/\byour PC\b/g, 'your Mac'], [/\bthe PC\b/g, 'the Mac'], [/\bwork PCs\b/g, 'work computers'], [/\bCtrl ([A-Z]|Enter)\b/g, '⌘ $1'], [/\bPress Ctrl\b/g, 'Press ⌘'], [/\bExplorer\b/g, 'Finder']];
   const fix = root => { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
     while ((n = w.nextNode())) { const v = n.nodeValue; if (!/PC|Ctrl|Explorer/.test(v)) continue; let t = v; MAC_WORDS.forEach(([a, b]) => { t = t.replace(a, b); }); if (t !== v) n.nodeValue = t; } };
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(x => x.nodeType === 1 ? fix(x) : x.nodeType === 3 && fix(x.parentNode || document.body)))).observe(document.body, { childList: true, subtree: true });

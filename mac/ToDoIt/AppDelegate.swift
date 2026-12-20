@@ -39,7 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.titlebarAppearsTransparent = true
         window.backgroundColor = NSColor(hex: "#00050F")
         window.appearance = NSAppearance(named: .darkAqua)
-        window.minSize = NSSize(width: 1000, height: 660)   // fits a 13-inch MacBook Air
+        window.minSize = NSSize(width: 1180, height: 720)   // the layout's smallest size (same as Windows); fits every MacBook
         window.contentView = web
         window.setFrameAutosaveName("ToDoItMain")
         if !window.setFrameUsingName("ToDoItMain") {
