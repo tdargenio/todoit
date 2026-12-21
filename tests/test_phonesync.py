@@ -127,3 +127,24 @@ def test_onedrive_needs_its_own_sign_in(svc, tmp_path):
     assert h.status()["on"] and h.status()["via"] == "onedrive"
     assert any(e.get("type") == "toast" for e in evs)
     assert (tmp_path / "data" / "phone.bin").exists() and not (tmp_path / "data" / "m365.bin").exists()
+
+
+def test_calendar_covers_this_month_and_next(svc, hub, cloud):
+    svc.capture("Dentist January 12 at 2pm")
+    svc.task_create(title="Lunch", date="2026-12-03")
+    hub.sync_now()
+    cal = snap(cloud)["cal"]
+    assert cal["start"] == "2026-12-01" and cal["end"] == "2027-01-31"
+    assert [i["title"] for i in cal["days"]["2027-01-12"]] == ["Dentist"]
+    assert cal["days"]["2027-01-12"][0]["time"] == "14:00"
+    assert "Lunch" in [i["title"] for i in cal["days"]["2026-12-03"]]   # earlier this month too
+
+
+def test_brain_dump_becomes_separate_items(svc, hub, cloud):
+    dump = "Call the bank tomorrow\nBuy stamps\nsomeday learn piano"
+    send(cloud, "d.json", phonesync.new_op("capture", text=dump, split=True))
+    hub.sync_now()
+    s = snap(cloud)
+    titles = [i["title"] for d in s["days"] for i in d["items"]]
+    assert "Call the bank" in titles and "Buy stamps" in titles
+    assert "learn piano" in [i["title"].lower() for i in s["inbox"]]

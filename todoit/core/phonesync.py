@@ -27,7 +27,8 @@ NOTE_CHARS = 280          # task notes are trimmed for the phone
 APPLIED_KEEP = 2000       # op ids remembered so a re-sent batch is ignored
 ADVANCE_HOUR = "09:00"    # "Due in 3 days" reminders ring at this time
 OPS = ("capture", "complete", "habit", "move", "accept")
-MAX_TEXT = 500
+MAX_TEXT = 500            # one capture
+MAX_DUMP = 4000           # a brain dump (many lines, split into items on the computer)
 
 SNAPSHOT = "snapshot.json"
 HUB = "hub.json"
@@ -43,6 +44,20 @@ def _lite(o: dict) -> dict:
             "rule_text": o.get("rule_text"), "kind": o.get("kind"),
             "steps_done": sum(1 for s in steps if s.get("done")), "steps_total": len(steps),
             "notes": (o.get("notes") or "")[:NOTE_CHARS]}
+
+
+def _cal_lite(o: dict) -> dict:
+    return {"id": o["id"], "occ": o.get("occ"), "title": o["title"], "time": o.get("time"),
+            "done": bool(o.get("done")), "category": o.get("category"),
+            "area": o.get("area") or "personal", "recurring": bool(o.get("recurring"))}
+
+
+def _cal_window(today: date) -> tuple[date, date]:
+    """The calendar on the phone: the first of this month to the end of next month."""
+    start = today.replace(day=1)
+    nxt = (start + timedelta(days=32)).replace(day=1)
+    end = (nxt + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+    return start, end
 
 
 def _work_lite(c: dict) -> dict:
@@ -105,7 +120,8 @@ def build_snapshot(service, computer: str | None = None, app_version: str = "") 
     now = service.now()
     today = service.today_date()
     end = today + timedelta(days=DAYS - 1)
-    full = service._range(today, end)
+    cal_start, cal_end = _cal_window(today)
+    full = service._range(min(today, cal_start), max(end, cal_end))
     t = service.today(today.isoformat())
     days = [{"date": (today + timedelta(days=i)).isoformat()} for i in range(DAYS)]
     for d in days:
@@ -131,6 +147,9 @@ def build_snapshot(service, computer: str | None = None, app_version: str = "") 
                   for i in service.inbox_list()],
         "habits": _habits(service, today),
         "reminders": _reminders(days, now, full),
+        "cal": {"start": cal_start.isoformat(), "end": cal_end.isoformat(),
+                "days": {d: [_cal_lite(o) for o in items] for d, items in sorted(full.items())
+                         if cal_start.isoformat() <= d <= cal_end.isoformat() and items}},
     }
 
 
@@ -148,10 +167,11 @@ def _applied(service) -> list[str]:
 def _apply_one(service, op: dict) -> Any:
     kind = op.get("op")
     if kind == "capture":
-        text = str(op.get("text") or "").strip()[:MAX_TEXT]
+        dump = bool(op.get("split"))       # brain dump: every line or list piece is its own item
+        text = str(op.get("text") or "").strip()[:MAX_DUMP if dump else MAX_TEXT]
         if not text:
             raise ValueError("empty capture")
-        return service.capture(text)
+        return service.capture(text, split=True) if dump else service.capture(text)
     if kind == "complete":
         return service.task_complete(str(op["id"]), op.get("occ"), bool(op.get("done", True)))
     if kind == "habit":

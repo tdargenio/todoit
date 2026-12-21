@@ -1,5 +1,5 @@
 // Sample day for "Look around first" (and for App Review): no account, nothing leaves the phone.
-import type { Item, Snapshot } from './types';
+import type { CalItem, Item, Snapshot } from './types';
 import { iso, addDays } from './dates';
 
 let n = 0;
@@ -31,6 +31,20 @@ export function demoSnapshot(): Snapshot {
   days[2].items = [item(d(2), 'Gym', { time: '18:00', category: 'Health', recurring: true, rule_text: 'Every Mon, Wed and Fri' })];
   days[3].items = [item(d(3), 'Water the plants', { category: 'Home', recurring: true, rule_text: 'Every week' })];
   days[5].items = [item(d(5), 'Birthday gift for Sam', { category: 'People', priority: 1 })];
+  // the month calendar: this month and next, with a few things further out
+  const first = new Date(t.getFullYear(), t.getMonth(), 1);
+  const last = new Date(t.getFullYear(), t.getMonth() + 2, 0);
+  const cal: Record<string, CalItem[]> = {};
+  const lite = (i: Item): CalItem => ({ id: i.id, occ: i.occ, title: i.title, time: i.time, done: i.done,
+    category: i.category, area: i.area, recurring: i.recurring });
+  for (const day of days) if (day.items.length) cal[day.date] = day.items.map(lite);
+  const later: [number, string, string | null, string][] = [
+    [16, 'Haircut', '11:00', 'Home'], [20, 'Dinner with Alex', '19:30', 'People'], [24, 'Car service', '08:30', 'Errand'],
+    [30, 'Pay credit card', null, 'Money'], [38, 'Flight to Denver', '07:15', 'Home'],
+  ];
+  for (const [k, title, time, category] of later) {
+    if (k >= 14 && addDays(t, k) <= last) (cal[d(k)] ||= []).push(lite(item(d(k), title, { time, category })));
+  }
   const log = (p: number) => Array.from({ length: 35 }, (_, k) => (k * 7 + p) % 10 < 7);
   return {
     v: 1,
@@ -49,5 +63,6 @@ export function demoSnapshot(): Snapshot {
       { id: 'h3', name: 'Walk 8k steps', icon: 'ti-run', category: 'Health', streak: 0, pct30: 57, done_today: false, log: log(5) },
     ],
     reminders: [],
+    cal: { start: iso(first), end: iso(last), days: cal },
   };
 }

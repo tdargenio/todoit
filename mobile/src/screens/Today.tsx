@@ -1,9 +1,10 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import React from 'react';
+import React, { useContext } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CaptureCtx } from '../Capture';
 import { ago, greeting, iso, longDate, parseLocal } from '../dates';
 import { inFilter, useStore } from '../store';
 import { C, F } from '../theme';
@@ -51,6 +52,7 @@ export function Stale() {
 export function TodayScreen() {
   const { snap, filter, sync, syncing, act } = useStore();
   const insets = useSafeAreaInsets();
+  const openCapture = useContext(CaptureCtx);
   if (!snap) return null;
   const today = iso(new Date());
   const day = snap.days.find((d) => d.date === today) || snap.days[0];
@@ -83,6 +85,13 @@ export function TodayScreen() {
 
       <FilterChips />
       <Stale />
+
+      <Pressable onPress={() => openCapture('dump')} style={s.dumpBtn}>
+        <Feather name="cloud-drizzle" size={16} color={C.gold} />
+        <Text style={s.dumpText}>Brain dump</Text>
+        <Text style={s.dumpSub}>empty your head, one line each</Text>
+        <Feather name="chevron-right" size={16} color={C.dim} style={{ marginLeft: 'auto' }} />
+      </Pressable>
 
       <Glass style={{ marginBottom: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
@@ -206,5 +215,9 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(0,229,255,0.35)', backgroundColor: 'rgba(0,229,255,0.07)' },
   suggText: { fontFamily: F.sansMed, color: C.ac, fontSize: 13 },
   waiting: { fontFamily: F.sans, color: C.mut, fontSize: 12.5, marginBottom: 12 },
+  dumpBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, borderRadius: 16, paddingHorizontal: 16, marginBottom: 14,
+    borderWidth: 1, borderColor: 'rgba(217,183,122,0.35)', backgroundColor: 'rgba(217,183,122,0.07)' },
+  dumpText: { fontFamily: F.sansBold, color: C.gold, fontSize: 14.5 },
+  dumpSub: { fontFamily: F.sans, color: C.mut, fontSize: 12.5, flexShrink: 1 },
   foot: { fontFamily: F.sans, color: C.dim, fontSize: 12, textAlign: 'center', marginTop: 6 },
 });

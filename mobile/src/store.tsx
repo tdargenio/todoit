@@ -71,6 +71,8 @@ export function overlay(base: Snapshot, batches: Batch[]): Snapshot {
     for (const op of b.ops) {
       if (op.op === 'complete') {
         for (const it of allItems()) if (it.id === op.id && (it.occ ?? null) === (op.occ ?? null)) it.done = !!op.done;
+        for (const list of Object.values(s.cal?.days || {}))
+          for (const it of list) if (it.id === op.id && (it.occ ?? null) === (op.occ ?? null)) it.done = !!op.done;
         for (const w of [...s.work, ...s.past_due]) if (w.id === op.id) w.done = !!op.done;
       } else if (op.op === 'habit') {
         const h = s.habits.find((x) => x.id === op.id);
@@ -81,11 +83,12 @@ export function overlay(base: Snapshot, batches: Batch[]): Snapshot {
         }
       } else if (op.op === 'capture') {
         const day = s.days.find((d) => d.date === today) || s.days[0];
-        day?.items.push({
-          id: `pending-${op.oid}`, occ: null, title: String(op.text), date: day.date, time: null, done: false,
+        const lines = op.split ? dumpLines(String(op.text)) : [String(op.text)];
+        lines.forEach((title, k) => day?.items.push({
+          id: `pending-${op.oid}-${k}`, occ: null, title, date: day.date, time: null, done: false,
           category: null, area: 'personal', priority: 0, overdue: false, recurring: false, rule_text: null,
           kind: null, steps_done: 0, steps_total: 0, notes: '', pending: true,
-        });
+        }));
       } else if (op.op === 'move') {
         let moved: Item | undefined;
         for (const d of s.days) {
@@ -109,6 +112,23 @@ export function overlay(base: Snapshot, batches: Batch[]): Snapshot {
     }
   }
   return s;
+}
+
+/** A brain dump's pieces, as the phone previews them (the computer does the real split). */
+export function dumpLines(text: string): string[] {
+  return text.split(/\n+/).map((l) => l.replace(/^\s*([-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean);
+}
+
+/** Every day the phone knows: full items for the next two weeks, calendar items around them. */
+export function dayMap(s: Snapshot): Record<string, Item[]> {
+  const out: Record<string, Item[]> = {};
+  for (const [date, list] of Object.entries(s.cal?.days || {})) {
+    out[date] = list.map((c) => ({
+      ...c, date, priority: 0, overdue: false, rule_text: null, kind: null, steps_done: 0, steps_total: 0, notes: '',
+    }));
+  }
+  for (const d of s.days) out[d.date] = d.items;
+  return out;
 }
 
 // ---------------------------------------------------------------- provider
@@ -195,7 +215,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (raw) {
         const fresh = JSON.parse(raw) as Snapshot;
         if (c.kind === 'demo') {
-          snap = snap && snap.computer === 'Demo' && snap.today === fresh.today ? snap : fresh;
+          snap = snap && snap.computer === 'Demo' && snap.today === fresh.today && snap.cal ? snap : fresh;
         } else if (!snap || fresh.generated_at >= snap.generated_at || snap.computer !== fresh.computer) {
           snap = fresh;
         }

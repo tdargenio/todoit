@@ -67,6 +67,25 @@ export interface Snapshot {
   inbox: { id: string; title: string; category: string | null; suggestion: { date: string | null; label: string | null } }[];
   habits: Habit[];
   reminders: Reminder[];
+  cal?: Cal; // older desktop versions don't send it
+}
+
+/** Lighter items for the month calendar: the first of this month to the end of next month. */
+export interface CalItem {
+  id: string;
+  occ: string | null;
+  title: string;
+  time: string | null;
+  done: boolean;
+  category: string | null;
+  area: Area;
+  recurring: boolean;
+}
+
+export interface Cal {
+  start: string;
+  end: string;
+  days: Record<string, CalItem[]>;
 }
 
 // What the phone sends (todoit/core/phonesync.py: _apply_one)
