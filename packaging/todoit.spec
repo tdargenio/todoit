@@ -8,7 +8,7 @@ ROOT = Path(SPECPATH).parent
 a = Analysis(
     [str(ROOT / 'packaging' / 'launch.py')],
     pathex=[str(ROOT)],
-    datas=[(str(ROOT / 'todoit' / 'ui'), 'todoit/ui')],
+    datas=[(str(ROOT / 'todoit' / 'ui'), 'todoit/ui'), (str(ROOT / 'LICENSE'), '.'), (str(ROOT / 'THIRD_PARTY_LICENSES.md'), '.')],
     hiddenimports=[
         'todoit.app', 'todoit.bridge',
         # core modules imported lazily (export, licensing purchase, account/notify seams) + Excel export

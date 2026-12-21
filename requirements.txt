@@ -1,0 +1,11 @@
+# Everything the Windows app needs to run from source (Python 3.12).
+PySide6==6.8.1.1
+msal[broker]==1.40.0
+openpyxl==3.1.5
+olefile==0.47
+requests==2.32.3
+pywin32==308; sys_platform == "win32"
+winrt-runtime==4.2.1; sys_platform == "win32"
+winrt-Windows.Foundation==4!10.0.28000.3231; sys_platform == "win32"
+winrt-Windows.Foundation.Collections==4!10.0.28000.3231; sys_platform == "win32"
+winrt-Windows.Services.Store==4!10.0.28000.3231; sys_platform == "win32"
