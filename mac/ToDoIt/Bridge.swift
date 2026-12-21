@@ -160,6 +160,16 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
           r.today = (await API.call('today', {})).items?.length ?? 'n/a';
           r.license = await API.call('license.status', {});
           r.code = await API.call('license.redeem', { code: '9T3U-TR2A-TRHZ' }).then(() => 'accepted', e => 'refused');
+          // phone sync, through a plain folder in the app's own container (no Microsoft sign-in here)
+          await API.call('settings.set', { key: 'phone_sync', value: { on: true, via: 'folder', folder: r.info.data_dir + '/phone-smoke' } });
+          await API.call('phone.sync', {});
+          await new Promise(res => setTimeout(res, 4000));
+          r.phone = await API.call('phone.status', {});
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+          document.querySelector('.nav[data-v=settings]').click();
+          await new Promise(res => setTimeout(res, 2000));
+          document.querySelector('#phonec')?.scrollIntoView({ block: 'center' });
+          r.phone_card = document.querySelector('#phonec')?.innerText || null;
           r.title = document.title; r.views = document.querySelectorAll('.nav').length;
           r.text = document.body.innerText.slice(0, 400);
         } catch (e) { r.error = String(e && e.stack || e); }

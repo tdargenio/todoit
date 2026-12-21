@@ -531,7 +531,7 @@ function phoneCard() {
   const p = S.phone; if (!p || p.configured === false) return '';
   const head = '<div class="ct"><i class="ti ti-device-mobile"></i>Your phone</div>';
   if (!p.on) return `<div class="glass card" id="phonec">${head}
-    <div style="font-size:12.5px;color:var(--mut);margin:0 0 12px;line-height:1.55">Your day on your iPhone or Android: today at a glance, calendar, notes, habits, quick add and reminders on your phone. Turning it on puts a copy of those in your own OneDrive. It syncs through <b style="color:var(--ink)">your own OneDrive</b>, free with any Microsoft account (no Microsoft 365 needed). Nothing goes to ToDo It.</div>
+    <div style="font-size:12.5px;color:var(--mut);margin:0 0 12px;line-height:1.55">Your day on your ${API.mac ? 'phone' : 'iPhone or Android'}: today at a glance, calendar, notes, habits, quick add and reminders on your phone. Turning it on puts a copy of those in your own OneDrive. It syncs through <b style="color:var(--ink)">your own OneDrive</b>, free with any Microsoft account (no Microsoft 365 needed). Nothing goes to ToDo It.</div>
     <span class="btn p" id="phIn">${S.phoneBusy ? '<i class="ti ti-loader-2 spin"></i>Waiting for Microsoft…' : '<i class="ti ti-device-mobile"></i>Turn on phone sync'}</span>
     ${p.error ? `<div class="m365tip"><i class="ti ti-alert-triangle"></i><span>${esc(p.error)}</span></div>` : ''}</div>`;
   return `<div class="glass card" id="phonec">${head}

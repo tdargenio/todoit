@@ -44,7 +44,7 @@ jobs:
           mkdir -p smoke && cp "$D"/smoke.json "$D"/smoke.png "$D"/todoit.log smoke/ 2>/dev/null || true
           log show --last 3m --predicate 'process == "ToDo It"' --style compact 2>/dev/null | tail -80 > smoke/system.log || true
           cat smoke/smoke.json || { echo "no smoke result"; cat smoke/system.log; exit 1; }
-          python3 -c "import json,sys; r=json.load(open('smoke/smoke.json')); sys.exit(0 if r.get('created')=='Mac smoke test' and not r.get('core_error') and not r.get('error') else 1)"
+          python3 -c "import json,sys; r=json.load(open('smoke/smoke.json')); sys.exit(0 if r.get('created')=='Mac smoke test' and not r.get('core_error') and not r.get('error') and r['phone'].get('last_ok') and not r['phone'].get('error') and r.get('phone_card') else 1)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
