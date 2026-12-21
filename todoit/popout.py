@@ -124,6 +124,8 @@ class Popouts:
         self.main, self.bridge, self.make_page, self.ui_dir, self.tint = main, bridge, make_page, ui_dir, tint
         self.color, self.dark = "#00050F", True
         self.open: dict[str, PopWindow] = {}
+        # changes that didn't come from a page: ticked off on the phone, a reminder's repeat rolling over
+        bridge.event.connect(lambda raw: self._tell(None) if self.open and raw.startswith('{"type": "changed"') else None)
         bridge.on_edit = lambda method, raw: self._tell(None) if self.open and edited(method, raw) else None
 
     # ---- opening and placing

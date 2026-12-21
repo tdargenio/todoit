@@ -27,7 +27,10 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
         let args = (try? JSONSerialization.jsonObject(with: Data(payloadJSON.utf8))) as? [String: Any] ?? [:]
         let ok: (Any?) -> Void = { replyHandler(Core.json(["ok": true, "data": $0 ?? NSNull()]), nil) }
         if native(method, args, ok) { return }
-        Core.shared.call(method, payloadJSON: payloadJSON) { replyHandler($0, nil) }
+        Core.shared.call(method, payloadJSON: payloadJSON) {
+            replyHandler($0, nil)
+            if Popouts.edited(method, $0) { Popouts.shared.tell() }
+        }
     }
 
     /// Events from the core / the App Store / drags, for the page's API.on listeners.
@@ -54,10 +57,18 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
             window?.backgroundColor = color
             window?.appearance = NSAppearance(named: (a["dark"] as? Bool ?? true) ? .darkAqua : .aqua)
             if #available(macOS 12.0, *) { web?.underPageBackgroundColor = color }
+            Popouts.shared.theme((a["color"] as? String) ?? "#00050F", dark: a["dark"] as? Bool ?? true)
             ok(true)
+        case "window.pop":
+            Popouts.shared.show(id: a["id"] as? String ?? "", occ: a["occ"] as? String)
+            ok(true)
+        case "app.smoke_card":   // test runs only: run a line of JS in the open work card, or list the cards
+            guard smoke, let w = Popouts.shared.open.values.first else { ok(NSNull()); return true }
+            if let js = a["js"] as? String { w.web.evaluateJavaScript(js) { r, e in ok(r ?? e?.localizedDescription ?? NSNull()) } }
+            else { ok(["count": Popouts.shared.open.count, "title": w.window.title, "level": w.window.level.rawValue, "visible": w.window.isVisible] as [String: Any]) }
         case "app.info":
             let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-            ok(["version": v, "data_dir": Bridge.dataDir.path, "dev": false, "remote": false, "mac": true,
+            ok(["version": v, "data_dir": Bridge.dataDir.path, "dev": false, "remote": false, "mac": true, "popout": true,
                 "privacy_url": Bundle.main.infoDictionary?["TodoItPrivacyURL"] as? String ?? ""])
         case "app.reveal":
             DispatchQueue.main.async { self.reveal() }
@@ -105,6 +116,15 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
                 let active = await Store.shared.restore()
                 self.emit(Core.json(["type": "toast", "icon": "ti-crown",
                                      "text": active ? "Your Premium membership is restored." : "No active subscription was found for this Apple Account."]))
+            }
+        case "app.smoke_card_picture":
+            guard smoke, let w = Popouts.shared.open.values.first else { ok(false); return true }
+            w.web.takeSnapshot(with: nil) { img, _ in
+                if let img, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+                   let png = rep.representation(using: .png, properties: [:]) {
+                    try? png.write(to: Bridge.dataDir.appendingPathComponent("card.png"))
+                }
+                ok(true)
             }
         case "app.smoke_done":   // test runs only (--smoke): save results and a picture, then quit
             saveSmoke(a)
@@ -170,6 +190,25 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
           await new Promise(res => setTimeout(res, 2000));
           document.querySelector('#phonec')?.scrollIntoView({ block: 'center' });
           r.phone_card = document.querySelector('#phonec')?.innerText || null;
+          // work card: a real double-click on a tracker row, then edits both ways
+          const wait = ms => new Promise(res => setTimeout(res, ms)), card = js => API.call('app.smoke_card', { js });
+          await API.call('task.update', { id: t.id, fields: { notes: 'First line', steps: [{ text: 'Step one' }, { text: 'Step two' }], people: [{ role: 'Reviewer', name: 'Dana' }] } });
+          document.querySelector('.nav[data-v=tracker]').click(); await wait(1500);
+          const row = document.querySelector(`.tr[data-id="${t.id}"] .tt`);
+          const hit = d => row.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: d }));
+          hit(1); await wait(100); hit(2); await wait(3000);
+          r.card = await API.call('app.smoke_card', {});
+          r.card_text = await card('document.body.innerText');
+          await card("(() => { const a = document.querySelector('#pNote'); a.value += ' + typed on the card'; a.dispatchEvent(new Event('input')); document.querySelector('[data-step]').click(); return 1 })()");
+          await wait(1500);
+          const n = await API.call('task.get', { id: t.id });
+          r.card_note = n.notes; r.card_step = n.steps[0].done;
+          await API.call('task.update', { id: t.id, fields: { title: 'Renamed in the main window' } }); await wait(900);
+          await card("document.querySelector('#pPin').click()"); await wait(700);
+          r.card_after = await API.call('app.smoke_card', {});
+          await API.call('app.smoke_card_picture', {});
+          await card("(() => { const a = document.querySelector('#pNote'); a.value += ' LAST'; a.dispatchEvent(new Event('input')); API.call('pop.close'); return 1 })()"); await wait(1500);
+          r.card_kept = (await API.call('task.get', { id: t.id })).notes.endsWith('LAST'); r.card_closed = (await API.call('app.smoke_card', {})) === null;
           r.title = document.title; r.views = document.querySelectorAll('.nav').length;
           r.text = document.body.innerText.slice(0, 400);
         } catch (e) { r.error = String(e && e.stack || e); }

@@ -16,8 +16,8 @@
 
   const say = t => { const b = $('#pSaved'); if (b) b.textContent = t; };
   // the note: saved half a second after the last key, when the window loses focus, and on close
-  window.flushNow = () => { clearTimeout(timer); const ta = $('#pNote'); if (!ta || ta.value === sent) return;
-    const v = sent = ta.value; saving = call('task.update', { id, fields: { notes: v } }).then(() => { if (sent === v) { o.notes = v; say('Saved'); } }, () => { sent = null; say('Not saved yet'); }); };
+  window.flushNow = () => { clearTimeout(timer); const ta = $('#pNote'); if (!ta || ta.value === sent) return saving;
+    const v = sent = ta.value; saving = call('task.update', { id, fields: { notes: v } }).then(() => { if (sent === v) { o.notes = v; say('Saved'); } }, () => { sent = null; say('Not saved yet'); }); return saving; };
 
   function draw() {
     const done = o.done || o.status === 'done', st = done ? 'done' : STATUS[o.status] ? o.status : 'not_started', steps = o.steps || [];

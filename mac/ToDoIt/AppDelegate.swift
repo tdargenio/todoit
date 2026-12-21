@@ -2,7 +2,7 @@ import AppKit
 import WebKit
 
 @main
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var window: NSWindow!
     var web: DropWebView!
     let bridge = Bridge()
@@ -55,8 +55,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.makeKeyAndOrderFront(nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.bridge.reveal() }
         bridge.window = window
+        window.delegate = self
+        Popouts.shared.main = bridge
 
-        Core.shared.onEvent = { [weak self] raw in self?.bridge.emit(raw) }
+        Core.shared.onEvent = { [weak self] raw in
+            self?.bridge.emit(raw)
+            if raw.contains("\"type\":\"changed\"") { Popouts.shared.tell() }   // e.g. ticked off on the phone
+        }
         Store.shared.onChange = { [weak self] raw in self?.bridge.emit(raw) }
         // --shots (screenshot runs on GitHub, quits by itself): keep the demo data's state, don't ask the App Store
         if !ProcessInfo.processInfo.arguments.contains("--shots") { Store.shared.startListening() }
@@ -64,6 +69,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let ui = Bundle.main.resourceURL!.appendingPathComponent("app/todoit/ui")
         web.loadFileURL(ui.appendingPathComponent("index.html"), allowingReadAccessTo: ui)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    // the main window takes its work cards with it
+    func windowWillClose(_ n: Notification) { NSApp.terminate(nil) }
+
+    func applicationShouldTerminate(_ app: NSApplication) -> NSApplication.TerminateReply {
+        if Popouts.shared.open.isEmpty { return .terminateNow }
+        Popouts.shared.flushAll { app.reply(toApplicationShouldTerminate: true) }
+        return .terminateLater
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
