@@ -148,3 +148,77 @@ def test_brain_dump_becomes_separate_items(svc, hub, cloud):
     titles = [i["title"] for d in s["days"] for i in d["items"]]
     assert "Call the bank" in titles and "Buy stamps" in titles
     assert "learn piano" in [i["title"].lower() for i in s["inbox"]]
+
+
+def _page(svc, title="Trip", text=("tent", "stove")):
+    nb = svc.notes_save_notebook("Plans")
+    p = svc.notes_save_page(nb["id"], title, [{"text": x, "done": False} for x in text])
+    return nb, p
+
+
+def _pages(cloud):
+    return {p["id"]: p for p in snap(cloud)["notes"]["pages"]}
+
+
+def test_note_edited_and_written_on_the_phone(svc, hub, cloud):
+    nb, p = _page(svc)
+    hub.sync_now()
+    seen = _pages(cloud)[p["id"]]
+    base = {"title": seen["title"], "lines": seen["lines"]}
+    new = [{"text": "tent", "done": True}, {"text": "stove", "done": False}, {"text": "maps", "done": False}]
+    send(cloud, "n1.json", phonesync.new_op("note", id=p["id"], title="Trip", lines=new, base=base),
+         phonesync.new_op("note", id="newpage", nb=nb["id"], title="Ideas", lines=[{"text": "kayak", "done": False}]))
+    hub.sync_now()
+    got = _pages(cloud)
+    assert got[p["id"]]["lines"] == new
+    assert got["newpage"]["title"] == "Ideas" and got["newpage"]["nb"] == nb["id"]
+
+
+def test_note_changed_on_both_keeps_both(svc, hub, cloud):
+    nb, p = _page(svc)
+    base = {"title": p["title"], "lines": p["lines"]}
+    svc.notes_save_page(nb["id"], "Trip", ["computer words"], None, p["id"])
+    first = [{"text": "phone words", "done": False}]
+    send(cloud, "n1.json", phonesync.new_op("note", id=p["id"], title="Trip", lines=first, base=base))
+    hub.sync_now()
+    second = first + [{"text": "more", "done": False}]      # still typing in the same phone page
+    send(cloud, "n2.json", phonesync.new_op("note", id=p["id"], title="Trip", lines=second,
+                                            base={"title": "Trip", "lines": first}))
+    hub.sync_now()
+    got = _pages(cloud)
+    assert got.pop(p["id"])["lines"] == [{"text": "computer words", "done": False}]
+    mine = [x for x in got.values() if x["title"] == "Trip" + phonesync.FROM_PHONE]
+    assert len(mine) == 1 and mine[0]["lines"] == second
+
+
+def test_note_deleted_on_the_computer_is_not_lost(svc, hub, cloud):
+    _, p = _page(svc)
+    svc.notes_delete_page(p["id"])
+    send(cloud, "n1.json", phonesync.new_op("note", id=p["id"], nb="gone", title="Trip",
+         lines=[{"text": "keep me", "done": False}], base={"title": p["title"], "lines": p["lines"]}))
+    hub.sync_now()
+    assert _pages(cloud)[p["id"]]["lines"][0]["text"] == "keep me"
+
+
+def test_long_page_is_marked_partial(svc, hub, cloud):
+    _, p = _page(svc, text=["x" * 5000] * 6)
+    hub.sync_now()
+    got = _pages(cloud)[p["id"]]
+    assert got["partial"] and len(got["lines"]) < 6
+
+
+def test_applied_actions_are_acknowledged_even_when_nothing_changed(svc, hub, cloud):
+    hub.sync_now()
+    op = phonesync.new_op("complete", id="no-such-task", done=True)
+    send(cloud, "gone.json", op)
+    hub.sync_now()
+    assert op["oid"] in snap(cloud)["acked"]       # the phone can stop waiting for it
+
+
+def test_reminders_say_which_task(svc, hub, cloud):
+    svc.capture("Call Mom tomorrow 3pm remind me")
+    t = svc._range(svc.today_date(), svc.today_date().replace(day=20))
+    item = [i for d in t.values() for i in d if i["title"].startswith("Call Mom")][0]
+    svc.task_update(item["id"], {"remind": True})
+    hub.sync_now()
+    assert snap(cloud)["reminders"][0]["id"] == item["id"]

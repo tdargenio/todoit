@@ -24,6 +24,7 @@ export const F = {
   sans: 'Inter_400Regular',
   sansMed: 'Inter_500Medium',
   sansBold: 'Inter_600SemiBold',
+  hand: 'Caveat_500Medium',
 };
 
 // category dots, matching the desktop palette closely

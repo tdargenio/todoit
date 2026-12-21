@@ -1,6 +1,6 @@
 // Quick add and brain dump. The computer parses both with the same words the desktop understands.
 import { Feather } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { dumpLines, useStore } from './store';
@@ -23,6 +23,14 @@ export function Capture({ open, onClose, start = 'one' }: { open: boolean; onClo
   }
   const [text, setText] = useState('');
   const [dump, setDump] = useState('');
+  // Android only opens the keyboard once the sheet is on screen
+  const input = useRef<{ focus(): void } | null>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !open || !shown) return;
+    const t = setTimeout(() => input.current?.focus(), 60);
+    return () => clearTimeout(t);
+  }, [open, shown, mode]);
   const pieces = dumpLines(dump);
   const add = () => {
     if (mode === 'one') {
@@ -39,9 +47,9 @@ export function Capture({ open, onClose, start = 'one' }: { open: boolean; onClo
   };
   const where = snap?.computer || 'your computer';
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} onShow={() => setShown(true)}>
       <Pressable style={s.scrim} onPress={onClose} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.wrap}>
+      <KeyboardAvoidingView behavior="padding" style={s.wrap}>
         <View style={s.sheet}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
             <Feather name={mode === 'one' ? 'zap' : 'cloud-drizzle'} size={16} color={C.gold} />
@@ -55,7 +63,7 @@ export function Capture({ open, onClose, start = 'one' }: { open: boolean; onClo
 
           {mode === 'one' ? (
             <>
-              <TextInput autoFocus value={text} onChangeText={setText} onSubmitEditing={add} returnKeyType="done"
+              <TextInput ref={(el) => { input.current = el; }} autoFocus={Platform.OS !== 'android'} value={text} onChangeText={setText} onSubmitEditing={add} returnKeyType="done"
                 placeholder="Type the way you talk…" placeholderTextColor={C.dim} style={s.input} />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
                 {IDEAS.map((i) => (
@@ -68,7 +76,7 @@ export function Capture({ open, onClose, start = 'one' }: { open: boolean; onClo
             </>
           ) : (
             <>
-              <TextInput autoFocus value={dump} onChangeText={setDump} multiline textAlignVertical="top"
+              <TextInput ref={(el) => { input.current = el; }} autoFocus={Platform.OS !== 'android'} value={dump} onChangeText={setDump} multiline textAlignVertical="top"
                 placeholder={'Empty your head, one thing per line…\ncall the bank tomorrow\nbuy stamps\nsomeday learn piano'}
                 placeholderTextColor={C.dim} style={[s.input, s.dump]} />
               <Text style={s.hint}>

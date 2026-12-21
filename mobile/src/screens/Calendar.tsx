@@ -40,7 +40,7 @@ export function CalendarScreen() {
     <ScrollView contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 140 }}
       refreshControl={<RefreshControl refreshing={syncing} onRefresh={sync} tintColor={C.ac} />}>
       <Eyebrow>Calendar</Eyebrow>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginBottom: 18 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 18 }}>
         <Serif style={{ fontSize: 40, lineHeight: 46 }}>
           {MONTHS[first.getMonth()]} <Text style={{ color: C.ac, fontFamily: F.serifItalic }}>{first.getFullYear()}</Text>
         </Serif>

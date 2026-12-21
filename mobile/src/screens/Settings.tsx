@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ago } from '../dates';
 import { askPermission } from '../notify';
+import { WIDGET_HOW } from '../Nudge';
 import { useStore } from '../store';
 import { C, F } from '../theme';
 import { Button, Chip, Eyebrow, Glass, Serif } from '../ui';
@@ -12,7 +13,7 @@ import { Button, Chip, Eyebrow, Glass, Serif } from '../ui';
 const PRIVACY = 'https://claude.ai/artifact/CyMsusiV5uMuJEngi8Cihf';
 
 export function SettingsScreen() {
-  const { mode, account, snap, lastSync, sync, syncing, disconnect, prefs, setPrefs, error } = useStore();
+  const { mode, account, snap, lastSync, sync, syncing, disconnect, prefs, setPrefs, republish, error } = useStore();
   const insets = useSafeAreaInsets();
   const where = mode === 'onedrive' ? `OneDrive · ${account || ''}` : mode === 'demo' ? 'Demo (nothing is saved anywhere)' : 'Computer preview';
   const signOut = () => {
@@ -22,12 +23,13 @@ export function SettingsScreen() {
       { text: 'Cancel', style: 'cancel' }, { text: mode === 'demo' ? 'Leave' : 'Sign out', style: 'destructive', onPress: go },
     ]);
   };
-  const toggle = async (k: 'morning' | 'reminders', v: boolean) => {
+  const toggle = async (k: 'morning' | 'evening' | 'reminders', v: boolean) => {
     if (v && !(await askPermission()) && Platform.OS !== 'web') {
       Alert.alert('Notifications are off', 'Allow notifications for ToDo It in your phone’s Settings.');
       return;
     }
     setPrefs({ [k]: v });
+    republish();
   };
   return (
     <ScrollView contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 140 }}>
@@ -60,12 +62,26 @@ export function SettingsScreen() {
             ))}
           </View>
         ) : null}
-        <Row label="Task reminders" sub="The reminders you set on your computer" value={prefs.reminders} onChange={(v) => toggle('reminders', v)} />
+        <Row label="Evening check-in" sub="Only if something is still open" value={prefs.evening} onChange={(v) => toggle('evening', v)} />
+        {prefs.evening ? (
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 4, marginBottom: 6, flexWrap: 'wrap' }}>
+            {['18:00', '19:00', '20:00', '21:00'].map((t) => (
+              <Chip key={t} label={`${Number(t.slice(0, 2)) - 12} pm`} on={prefs.eveningAt === t} onPress={() => setPrefs({ eveningAt: t })} />
+            ))}
+          </View>
+        ) : null}
+        <Row label="Task reminders" sub="The reminders you set, with Done and In 1 hour" value={prefs.reminders} onChange={(v) => toggle('reminders', v)} />
+      </Glass>
+
+      <Glass style={{ marginBottom: 16 }}>
+        <Eyebrow style={{ color: C.ac, fontSize: 11 }}>Home screen widget</Eyebrow>
+        <Text style={[s.mut, { color: C.ink }]}>{WIDGET_HOW}</Text>
+        <Text style={s.mut}>The widget and the daily notifications show the same tasks as Today: Personal, All or Work.</Text>
       </Glass>
 
       <Glass style={{ marginBottom: 16 }}>
         <Eyebrow style={{ color: C.ac, fontSize: 11 }}>Privacy</Eyebrow>
-        <Text style={[s.mut, { color: C.ink }]}>Your tasks stay on your computer and in your own {mode === 'onedrive' ? 'OneDrive' : 'cloud'}. ToDo It has no servers and never sees them.</Text>
+        <Text style={[s.mut, { color: C.ink }]}>Your tasks and notes stay on your computer and in your own {mode === 'onedrive' ? 'OneDrive' : 'cloud'}. ToDo It has no servers and never sees them.</Text>
         <Pressable onPress={() => Linking.openURL(PRIVACY)} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
           <Feather name="shield" size={14} color={C.ac} />
           <Text style={{ fontFamily: F.sansMed, color: C.ac, marginLeft: 8 }}>Privacy policy and support</Text>

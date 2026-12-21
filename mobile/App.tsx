@@ -1,3 +1,4 @@
+import { Caveat_500Medium } from '@expo-google-fonts/caveat';
 import { CormorantGaramond_500Medium, CormorantGaramond_500Medium_Italic, CormorantGaramond_600SemiBold } from '@expo-google-fonts/cormorant-garamond';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { Feather } from '@expo/vector-icons';
@@ -5,14 +6,16 @@ import { BlurView } from 'expo-blur';
 import { useFonts } from 'expo-font';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import React, { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { startBackground } from './src/background';
 import { Capture, CaptureCtx, Mode as CaptureMode } from './src/Capture';
 import { CalendarScreen } from './src/screens/Calendar';
 import { ConnectScreen } from './src/screens/Connect';
 import { HabitsScreen } from './src/screens/Habits';
+import { NotesScreen } from './src/screens/Notes';
 import { SettingsScreen } from './src/screens/Settings';
 import { TodayScreen } from './src/screens/Today';
 import { WeekScreen } from './src/screens/Week';
@@ -20,14 +23,13 @@ import { StoreProvider, useStore } from './src/store';
 import { C, F } from './src/theme';
 import { Backdrop, Glass, Serif, tap } from './src/ui';
 
-type Tab = 'today' | 'week' | 'calendar' | 'habits' | 'settings';
+type Tab = 'today' | 'week' | 'calendar' | 'habits' | 'notes' | 'settings';
 const TABS: { key: Tab; label: string; icon: keyof typeof Feather.glyphMap }[] = [
   { key: 'today', label: 'Today', icon: 'sun' },
   { key: 'week', label: 'Week', icon: 'columns' },
   { key: 'calendar', label: 'Calendar', icon: 'calendar' },
   { key: 'habits', label: 'Habits', icon: 'activity' },
 ];
-
 
 function Shell() {
   const { ready, mode, snap, syncing, error } = useStore();
@@ -36,6 +38,19 @@ function Shell() {
   const [capMode, setCapMode] = useState<CaptureMode>('one');
   const openCapture = (m: CaptureMode) => { tap(); setCapMode(m); setCapture(true); };
   const insets = useSafeAreaInsets();
+
+  // opened from the widget: today, or straight to quick add
+  useEffect(() => {
+    const go = (url?: string | null) => {
+      if (/:\/\/add\b/.test(url || '')) { setTab('today'); setCapMode('one'); setCapture(true); }
+      else if (/:\/\/today\b/.test(url || '')) setTab('today');
+    };
+    Linking.getInitialURL().then(go).catch(() => {});
+    const sub = Linking.addEventListener('url', (e) => go(e.url));
+    return () => sub.remove();
+  }, []);
+  const connected = ready && mode !== 'none';
+  useEffect(() => { if (connected) startBackground(); }, [connected]);
 
   if (!ready) return <ActivityIndicator color={C.ac} style={{ flex: 1 }} />;
   if (mode === 'none') return <ConnectScreen />;
@@ -68,7 +83,11 @@ function Shell() {
     <CaptureCtx.Provider value={openCapture}>
     <View style={{ flex: 1 }}>
       {tab === 'today' ? <TodayScreen /> : tab === 'week' ? <WeekScreen /> : tab === 'calendar' ? <CalendarScreen />
-        : tab === 'habits' ? <HabitsScreen /> : <SettingsScreen />}
+        : tab === 'habits' ? <HabitsScreen /> : tab === 'notes' ? <NotesScreen /> : <SettingsScreen />}
+      <Pressable onPress={() => { tap(); setTab(tab === 'notes' ? 'today' : 'notes'); }} hitSlop={6}
+        accessibilityLabel={tab === 'notes' ? 'Close notes' : 'Notes'} style={[s.gear, { top: insets.top + 12, right: 64 }]}>
+        <Feather name={tab === 'notes' ? 'x' : 'book-open'} size={18} color={tab === 'notes' ? C.ac : C.gold} />
+      </Pressable>
       <Pressable onPress={() => { tap(); setTab(tab === 'settings' ? 'today' : 'settings'); }} hitSlop={8}
         accessibilityLabel={tab === 'settings' ? 'Close settings' : 'Settings'} style={[s.gear, { top: insets.top + 12 }]}>
         <Feather name={tab === 'settings' ? 'x' : 'settings'} size={19} color={tab === 'settings' ? C.ac : C.mut} />
@@ -92,7 +111,7 @@ function Shell() {
 export default function App() {
   const [loaded] = useFonts({
     CormorantGaramond_500Medium, CormorantGaramond_500Medium_Italic, CormorantGaramond_600SemiBold,
-    Inter_400Regular, Inter_500Medium, Inter_600SemiBold,
+    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Caveat_500Medium,
   });
   return (
     <SafeAreaProvider>

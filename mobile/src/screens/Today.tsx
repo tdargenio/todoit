@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CaptureCtx } from '../Capture';
 import { ago, greeting, iso, longDate, parseLocal } from '../dates';
+import { Nudge } from '../Nudge';
 import { inFilter, useStore } from '../store';
 import { C, F } from '../theme';
 import { TaskRow } from '../TaskRow';
@@ -85,11 +86,12 @@ export function TodayScreen() {
 
       <FilterChips />
       <Stale />
+      <Nudge />
 
       <Pressable onPress={() => openCapture('dump')} style={s.dumpBtn}>
         <Feather name="cloud-drizzle" size={16} color={C.gold} />
-        <Text style={s.dumpText}>Brain dump</Text>
-        <Text style={s.dumpSub}>empty your head, one line each</Text>
+        <Text numberOfLines={1} style={s.dumpText}>Brain dump</Text>
+        <Text numberOfLines={1} style={s.dumpSub}>empty your head, line by line</Text>
         <Feather name="chevron-right" size={16} color={C.dim} style={{ marginLeft: 'auto' }} />
       </Pressable>
 
@@ -217,7 +219,7 @@ const s = StyleSheet.create({
   waiting: { fontFamily: F.sans, color: C.mut, fontSize: 12.5, marginBottom: 12 },
   dumpBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, borderRadius: 16, paddingHorizontal: 16, marginBottom: 14,
     borderWidth: 1, borderColor: 'rgba(217,183,122,0.35)', backgroundColor: 'rgba(217,183,122,0.07)' },
-  dumpText: { fontFamily: F.sansBold, color: C.gold, fontSize: 14.5 },
+  dumpText: { flexShrink: 0, fontFamily: F.sansBold, color: C.gold, fontSize: 14.5 },
   dumpSub: { fontFamily: F.sans, color: C.mut, fontSize: 12.5, flexShrink: 1 },
   foot: { fontFamily: F.sans, color: C.dim, fontSize: 12, textAlign: 'center', marginTop: 6 },
 });

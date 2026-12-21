@@ -48,6 +48,8 @@ export interface Habit {
 
 export interface Reminder {
   key: string;
+  id?: string; // which task (older desktop versions don't send it)
+  occ?: string | null;
   at: string; // local time, "2026-12-17T14:00"
   title: string;
   body: string;
@@ -67,7 +69,29 @@ export interface Snapshot {
   inbox: { id: string; title: string; category: string | null; suggestion: { date: string | null; label: string | null } }[];
   habits: Habit[];
   reminders: Reminder[];
+  notes?: Notes;
+  acked?: string[]; // newest actions the computer has applied
   cal?: Cal; // older desktop versions don't send it
+}
+
+export interface Line { text: string; done: boolean }
+
+export interface Page {
+  id: string;
+  nb: string | null;
+  title: string;
+  lines: Line[];
+  paper: string | null;
+  updated: string;
+  partial: boolean; // shortened for the phone: read-only here
+  pending?: boolean;
+}
+
+export interface Notes {
+  notebooks: { id: string; name: string; color: string | null }[];
+  pages: Page[]; // newest first
+  stickies: { id: string; text: string; color: string | null }[];
+  left_out: number;
 }
 
 /** Lighter items for the month calendar: the first of this month to the end of next month. */
@@ -93,7 +117,7 @@ export interface PhoneOp {
   oid: string;        // this action's own id (the computer skips one it has applied before)
   ts: string;
   id?: string;        // the task, habit or inbox entry it acts on
-  op: 'capture' | 'complete' | 'habit' | 'move' | 'accept';
+  op: 'capture' | 'complete' | 'habit' | 'move' | 'accept' | 'note';
   [k: string]: unknown;
 }
 

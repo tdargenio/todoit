@@ -504,7 +504,7 @@ V.settings = async () => {
    ${phoneCard()}
    ${m365Card()}
    <div class="glass card"><div class="ct"><i class="ti ti-database"></i>Your data</div>
-    <div style="font-size:12.5px;color:var(--mut);line-height:1.6;margin-bottom:12px">${S.phone?.on ? 'Everything is stored on this computer. Phone sync keeps a copy of the next two weeks in your own OneDrive for your phone. Nothing goes to ToDo It.' : 'Everything is stored only on this computer. Nothing is uploaded.'}${S.m365?.signed_in ? ' Microsoft 365 is read only to show replies to emails you attach.' : ''}</div>
+    <div style="font-size:12.5px;color:var(--mut);line-height:1.6;margin-bottom:12px">${S.phone?.on ? 'Everything is stored on this computer. Phone sync keeps a copy of your tasks, calendar, habits and notes in your own OneDrive for your phone. Nothing goes to ToDo It.' : 'Everything is stored only on this computer. Nothing is uploaded.'}${S.m365?.signed_in ? ' Microsoft 365 is read only to show replies to emails you attach.' : ''}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn" id="openData"><i class="ti ti-folder"></i>Open data folder</span><span class="btn" id="clearSamples"><i class="ti ti-eraser"></i>Remove sample items</span></div></div>
    <div class="glass card"><div class="ct"><i class="ti ti-info-circle"></i>About</div><div class="serif" id="ver" style="font-size:24px;user-select:none">ToDo It ${esc(info.version || '')}</div><div style="font-size:12.5px;color:var(--mut);margin-top:6px">Your second brain. Made with care.</div>
     <div style="font-size:12px;color:var(--dim);margin-top:12px">Shortcuts: <span class="kbd">Ctrl K</span> search · <span class="kbd">Ctrl N</span> new task · <span class="kbd">T M W C N H</span> views</div></div>
@@ -531,7 +531,7 @@ function phoneCard() {
   const p = S.phone; if (!p || p.configured === false) return '';
   const head = '<div class="ct"><i class="ti ti-device-mobile"></i>Your phone</div>';
   if (!p.on) return `<div class="glass card" id="phonec">${head}
-    <div style="font-size:12.5px;color:var(--mut);margin:0 0 12px;line-height:1.55">Your day on your iPhone or Android: today at a glance, habits, quick add and reminders on your phone. It syncs through <b style="color:var(--ink)">your own OneDrive</b>, free with any Microsoft account (no Microsoft 365 needed). Nothing goes to ToDo It.</div>
+    <div style="font-size:12.5px;color:var(--mut);margin:0 0 12px;line-height:1.55">Your day on your iPhone or Android: today at a glance, calendar, notes, habits, quick add and reminders on your phone. Turning it on puts a copy of those in your own OneDrive. It syncs through <b style="color:var(--ink)">your own OneDrive</b>, free with any Microsoft account (no Microsoft 365 needed). Nothing goes to ToDo It.</div>
     <span class="btn p" id="phIn">${S.phoneBusy ? '<i class="ti ti-loader-2 spin"></i>Waiting for Microsoft…' : '<i class="ti ti-device-mobile"></i>Turn on phone sync'}</span>
     ${p.error ? `<div class="m365tip"><i class="ti ti-alert-triangle"></i><span>${esc(p.error)}</span></div>` : ''}</div>`;
   return `<div class="glass card" id="phonec">${head}

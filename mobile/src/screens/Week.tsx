@@ -39,7 +39,7 @@ export function WeekScreen() {
     <ScrollView contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 140 }}
       refreshControl={<RefreshControl refreshing={syncing} onRefresh={sync} tintColor={C.ac} />}>
       <Eyebrow>Week</Eyebrow>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginBottom: 18 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 18 }}>
         <Serif style={{ fontSize: 40, lineHeight: 46 }}>
           {title.split(' ')[0]} <Text style={{ color: C.ac, fontFamily: F.serifItalic }}>{title.split(' ').slice(1).join(' ')}</Text>
         </Serif>

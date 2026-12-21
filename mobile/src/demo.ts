@@ -63,6 +63,17 @@ export function demoSnapshot(): Snapshot {
       { id: 'h3', name: 'Walk 8k steps', icon: 'ti-run', category: 'Health', streak: 0, pct30: 57, done_today: false, log: log(5) },
     ],
     reminders: [],
+    notes: {
+      notebooks: [{ id: 'nb1', name: 'Ideas', color: '#FBF3D5' }, { id: 'nb2', name: 'Home', color: '#DCEBFA' }],
+      pages: [
+        { id: 'pg1', nb: 'nb1', title: 'Weekend trip', paper: 'Cream', updated: `${d(0)}T09:00:00`, partial: false,
+          lines: [{ text: 'Book the cabin', done: true }, { text: 'Check the tent', done: false }, { text: 'Ask Sam about the stove', done: false }] },
+        { id: 'pg2', nb: 'nb2', title: 'Kitchen', paper: 'Sky', updated: `${d(-2)}T18:00:00`, partial: false,
+          lines: [{ text: 'Measure the shelf', done: false }, { text: 'Paint: warm white', done: false }] },
+      ],
+      stickies: [{ id: 'st1', text: 'Wi-Fi for guests is on the fridge', color: '#FBE38E' }],
+      left_out: 0,
+    },
     cal: { start: iso(first), end: iso(last), days: cal },
   };
 }

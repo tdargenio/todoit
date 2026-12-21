@@ -218,7 +218,7 @@ select.inp option{background:var(--panel);color:var(--tx)}
 .back{transform:rotateX(180deg);background:linear-gradient(180deg,color-mix(in srgb,var(--paper) 80%,#000),var(--paper))}
 .front .pt{font-family:'Caveat',cursive;font-size:36px;font-weight:600;line-height:36px;height:36px;margin:0 0 6px 30px;color:#1d2a4a;outline:0;white-space:nowrap;overflow:hidden}
 .front .pt:empty::before{content:'Title';color:#a9a28c}
-.lines{margin-left:30px;max-height:318px;overflow:hidden}
+.lines{margin-left:30px;max-height:318px;overflow:hidden auto;scrollbar-width:thin}
 .ln{display:flex;align-items:flex-start;gap:8px;min-height:34px}
 .ln .bx{margin-top:10px;width:15px;height:15px;border:1.5px solid #8b8f9c;border-radius:4px;flex:none;cursor:pointer;display:grid;place-items:center;font-size:11px;color:#1d2a4a}
 .ln.x .bx{background:#1d2a4a22}
