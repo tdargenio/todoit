@@ -47,7 +47,7 @@ Ready files:
 4. **Age ratings:** re-answer the questionnaire if it asks; it should be unchanged.
 5. **Packages:**
    - Upload `ToDoIt_24.2.0.0_x64.msix`.
-   - **Remove the old 23.0.3.0 package from this submission**, so every customer gets v24.
+   - Remove the older 24.0.x package from this submission.
    - Partner Center should accept the package with no identity errors: it has the same name, publisher and app ID as v23.
    - **Device families:** Windows 10/11 Desktop. The minimum version is 10.0.17763 (Windows 10 1809), the same as before.
 6. **Store listings → English (United States):**

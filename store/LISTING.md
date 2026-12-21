@@ -51,25 +51,15 @@ Then To-Do It Premium is $4.99/month. Cancel any time from your Microsoft accoun
 
 ---
 
-## What's new in this version (v24)
+## What's new in this version (24.2.0, for people coming from 24.0.13)
 
 ```
-Rebuilt from the ground up.
+- NEW Work cards: double-click any task and it opens in a small window of its own with its dates, people, steps, note, files and comments. Drag it to another screen, or keep it on top while you work
+- NEW Phone sync (optional): see your day, tick things off and capture ideas in the To-Do It phone app. It goes through your own OneDrive, and it's off until you turn it on
+- NEW Smart start dates: if you don't set one, work shows up a week ahead for weekly tasks and a month ahead for monthly, quarterly and yearly ones
+- Easier Add to tracker form
 
-- NEW Work cards: double-click any task to open it in a small window of its own. Drag it to another screen or keep it on top while you work
-- NEW Phone sync (optional): see your day, tick things off and capture ideas in the To-Do It phone app, through your own OneDrive
-- NEW Master Tracker: every recurring deadline, filing and bill with its due date, start date, people, steps, files and on-time history
-- NEW Week by week view, plus a board from Not started to Done
-- NEW Type naturally: "pay rent every 1st at 9am" or "sales tax the 20th quarterly"
-- NEW Plan your week: drag work onto days; missed days roll forward on their own
-- NEW Steps you can plan on dates, firm or flexible deadlines, and moving a repeating deadline just this once
-- NEW Attach files, folders and emails straight from Outlook, and see them all in one place
-- NEW Microsoft 365 (optional): attached emails pick up new replies
-- NEW Reminders before due dates, and an optional daily summary
-- NEW Work / Personal switch, focus timer, habits, insights, paper notebook and Excel export
-- 22 themes, including all the originals
-- Fixed: the weekly reset freeze, and repeating tasks coming back as duplicates
-- This update starts fresh: data from versions before 24 isn't carried over
+Your tasks, notes and settings stay just as they are.
 ```
 
 ---
