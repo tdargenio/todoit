@@ -27,6 +27,9 @@ Flip between All, Work and Personal. Every view follows along.
 PLANS CHANGE. YOUR PLANNER KEEPS UP.
 Today shows what matters now, from morning to evening. The Week board lets you drag tasks between days or park them in Pending. Unfinished tasks roll forward on their own, so nothing falls through the cracks.
 
+KEEP THE TASK IN FRONT OF YOU
+Double-click a task and it opens as a work card in its own window: dates, people, steps, note, files and comments. Drag it to another screen, or keep it on top while you work.
+
 REMINDERS BEFORE IT'S TOO LATE
 Get a heads-up a month, 2 weeks, a few days or the day of a deadline, all collected in one reminders center.
 
@@ -40,7 +43,7 @@ MADE TO FEEL LUXURIOUS
 22 themes, including every original. Guided tour, Ctrl+K command palette, keyboard shortcuts and Excel export.
 
 PRIVATE BY DESIGN
-Your data is stored only on your PC. No account needed.
+Your data is stored on your PC, and no account is needed. Want your day on your phone too? Turn on phone sync and it goes through your own OneDrive, never through us.
 
 TRY EVERYTHING FREE FOR 7 DAYS
 Then To-Do It Premium is $4.99/month. Cancel any time from your Microsoft account. If you don't subscribe, everything you added stays viewable and you can still check it off.
@@ -53,38 +56,20 @@ Then To-Do It Premium is $4.99/month. Cancel any time from your Microsoft accoun
 ```
 Rebuilt from the ground up.
 
-- NEW Work cards: double-click any task and it opens in a small window of its own with the dates, people, steps, note, files and comments; drag it to another screen, keep it on top, open as many as you like
-- NEW Week by week Tracker: everything to start, work on or finish this week, past due carried to the top in red, and a record of what got done each week; step back and forward through weeks
-- NEW Add to tracker in one line: type "Payroll every Tue and Thu" or "Sales tax the 20th quarterly" and the form fills itself; tap days for Tue & Thu or Mon–Wed
-- NEW Smart start dates: forget to set one and work shows up a week ahead for weekly tasks and a month ahead for monthly, quarterly and yearly ones
-- NEW More ways to repeat: several days a week, "2nd Tuesday" or "last Friday" of the month, end dates, or one task across days (work Tue–Thu, due Thu)
-- NEW Everything connects: anything typed on Today is planned for today and shows on the Week board and the Tracker, where quick one-offs sit in their own compact group
-- NEW Move a repeating deadline just this once (shows "Extended from…") or for good
-- NEW Alerts for start-work days, due tomorrow and past due that clear themselves after a week, plus an optional daily digest email through Microsoft 365; switch each one on or off in Settings
-- NEW One capture box on Today: things with a day get scheduled, things without one wait under Not planned yet, and notes about a task you track become its steps ("compliance rpt: get sign-off" joins Monthly compliance report, for this month only)
-- NEW Right-click any task to add a step to it or make it a step of another task; one-time steps can become standard steps in date order
-- NEW Microsoft 365 (optional, read-only): emails attached to a task pick up new replies on their own, and you can attach emails straight from your mailbox
-- NEW Master Tracker: every recurring deadline, filing and bill with its next due date, start-work date, people, steps, comments, files and on-time history
-- NEW Board view: drag work from Not started to Done
-- NEW Step-by-step workflow: plan each step on a date and it shows up on Today and your Week board
-- NEW Task / Filing types, priority stars, a sticky note on every filing, and a This week view
-- NEW Focus timer: 25-minute focus sessions with breaks
-- NEW Attach emails and documents: drag emails straight from Outlook or files from your PC onto any task, track each one (waiting on, received, sent, final) and see them all in one Documents view
-- NEW Faster steps: paste a whole checklist at once, spread dates automatically, and save your own step lists
-- NEW Plan your week: anything whose start date arrives waits in Up next. Drag it to the day you'll work on it, or let Plan my week spread it out. Missed days roll back automatically
-- NEW Firm deadlines vs flexible targets, for tasks and for each step
-- Smooth on every PC: a fast mode turns on automatically on work PCs and remote desktops without graphics acceleration
-- NEW Work / Personal switch across the whole app
-- NEW Reminders before due dates, plus a reminders center
-- NEW Type naturally: "pay rent every 1st at 9am"
-- NEW Paper notebook pages you can turn, plus sticky notes
-- NEW Habits, Insights and private on-device learning
-- NEW Excel export
-- Redesigned Today, Week board with Pending tray, and Calendar
+- NEW Work cards: double-click any task to open it in a small window of its own. Drag it to another screen or keep it on top while you work
+- NEW Phone sync (optional): see your day, tick things off and capture ideas in the To-Do It phone app, through your own OneDrive
+- NEW Master Tracker: every recurring deadline, filing and bill with its due date, start date, people, steps, files and on-time history
+- NEW Week by week view, plus a board from Not started to Done
+- NEW Type naturally: "pay rent every 1st at 9am" or "sales tax the 20th quarterly"
+- NEW Plan your week: drag work onto days; missed days roll forward on their own
+- NEW Steps you can plan on dates, firm or flexible deadlines, and moving a repeating deadline just this once
+- NEW Attach files, folders and emails straight from Outlook, and see them all in one place
+- NEW Microsoft 365 (optional): attached emails pick up new replies
+- NEW Reminders before due dates, and an optional daily summary
+- NEW Work / Personal switch, focus timer, habits, insights, paper notebook and Excel export
 - 22 themes, including all the originals
-- Fixed: the weekly reset freeze and endless pop-up
-- Fixed: repeating tasks coming back as duplicates
-- This update starts fresh: data from earlier versions isn't carried over
+- Fixed: the weekly reset freeze, and repeating tasks coming back as duplicates
+- This update starts fresh: data from versions before 24 isn't carried over
 ```
 
 ---
@@ -109,8 +94,8 @@ Private, on-device learning of your best times
 Export to Excel
 22 luxurious themes
 Command palette (Ctrl+K) and keyboard shortcuts
-Guided tour for new users
-Your data stays on your PC
+Work cards: any task in its own window, on any screen
+Optional phone sync through your own OneDrive
 
 ---
 
@@ -143,18 +128,6 @@ All 1920×1080, in `store\screenshots\`:
 
 ---
 
-## Privacy policy (host this text at a public URL and paste the link in Partner Center)
+## Privacy policy
 
-**To-Do It Privacy Policy** (effective December 2026)
-
-To-Do It stores everything you create (tasks, tracker items, notes, habits, comments and settings) in a database on your own PC. We do not collect, transmit, sell or share your personal information. The app has no account, no analytics and no advertising.
-
-Suggestions and insights are computed on your PC from your own history. That history is not sent anywhere.
-
-Purchases and subscriptions are processed by the Microsoft Store under Microsoft's privacy statement. We receive only what Microsoft provides to publishers, such as sales totals. We never see your payment details.
-
-Links and files you attach stay where they are. To-Do It stores only their path or address so it can open them for you.
-
-If a future version adds optional features such as sign-in, sync or email reminders, this policy will be updated before those features are released, and they will be opt-in.
-
-Contact: [your support email]
+Paste this link: https://claude.ai/artifact/CyMsusiV5uMuJEngi8Cihf (source: `store/privacy/index.html`)

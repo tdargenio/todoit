@@ -83,7 +83,7 @@ final class PopWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDe
         tint()
         if !window.setFrameUsingName("pop-\(id)") { place(index) }
         let ui = Bundle.main.resourceURL!.appendingPathComponent("app/todoit/ui")
-        var c = URLComponents(url: ui.appendingPathComponent("pop.html"), resolvingAgainstBaseURL: false)!
+        var c = URLComponents(url: ui.appendingPathComponent("pop.html"), resolvingAgainstBaseURL: true)!
         c.queryItems = [URLQueryItem(name: "id", value: id)] + (occ.map { [URLQueryItem(name: "occ", value: $0)] } ?? [])
         web.loadFileURL(c.url!, allowingReadAccessTo: ui)
     }

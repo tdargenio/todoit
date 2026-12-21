@@ -2,11 +2,7 @@
 
 Everything here happens in **Partner Center** (partner.microsoft.com → Apps and games → *To-Do It: A Smarter To-Do List/Planner*). You do the clicking; the files are ready.
 
-> **Before sending 24.2.0 to everyone** (a private package flight is fine now):
-> 1. Publish the updated privacy page. It promises an update before phone sync is released.
-> 2. Have the phone app available: Settings tells people to get ToDo It on their phone.
-> 3. In the listing, change "stored only on your PC" to mention optional phone sync through the person's own OneDrive.
-> 4. In the certification notes, change "All data is stored locally" the same way.
+> **Before sending 24.2.0 to everyone** (a private package flight is fine now): test phone sync with a real Microsoft account. The phone app should follow soon after, because Settings tells people to get ToDo It on their phone.
 
 Ready files:
 - Package: `release\v24.2.0.0\ToDoIt_24.2.0.0_x64.msix`. It's unsigned; the Store signs it.
@@ -46,7 +42,7 @@ Ready files:
    - Making the app itself paid would charge existing users and break the in-app trial.
 3. **Properties:**
    - Category stays Productivity.
-   - Privacy policy URL: https://claude.ai/artifact/CyMsusiV5uMuJEngi8Cihf. **First make that page public:** open it, click **Share**, and choose the option that lets anyone with the link view it. The page's source is `store\privacy\index.html`.
+   - Privacy policy URL: https://claude.ai/artifact/CyMsusiV5uMuJEngi8Cihf. The page is public and covers phone sync. Its source is `store\privacy\index.html`.
    - Support contact info: your support email.
 4. **Age ratings:** re-answer the questionnaire if it asks; it should be unchanged.
 5. **Packages:**
@@ -59,7 +55,7 @@ Ready files:
    - Screenshots: delete the old ones, upload the 10 new ones in the order listed, and add the captions.
 7. **Submission options → Notes for certification:** paste this:
 
-   > To-Do It is a full-trust desktop app (PySide6/Qt WebEngine). runFullTrust is required because it is a Win32 desktop application. No account or sign-in is needed: launch the app and it opens on the Today view with a short tour. Monetization: the app gives a 7-day in-app trial, then offers the "To-Do It Premium" subscription add-on through the Windows.Services.Store API (Settings → Membership, or the "Keep everything" button in the sidebar). After the trial, existing data stays viewable and completable; adding new items asks the user to subscribe. All data is stored locally.
+   > To-Do It is a full-trust desktop app (PySide6/Qt WebEngine). runFullTrust is required because it is a Win32 desktop application. No account or sign-in is needed: launch the app and it opens on the Today view with a short tour. Monetization: the app gives a 7-day in-app trial, then offers the "To-Do It Premium" subscription add-on through the Windows.Services.Store API (Settings → Membership, or the "Keep everything" button in the sidebar). After the trial, existing data stays viewable and completable; adding new items asks the user to subscribe. Data is stored locally. Phone sync (Settings → Your phone) is optional and off by default: it copies the person's day to the app's own folder in their own OneDrive after they sign in with Microsoft. It isn't needed to review the app.
 
 8. Click **Submit to the Store**. Certification usually takes a few hours to 3 business days.
 
