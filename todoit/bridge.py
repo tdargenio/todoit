@@ -16,7 +16,8 @@ WINDOW_METHODS = {"window.titlebar", "app.info", "app.open_data_folder",
                   "license.purchase",
                   "m365.status", "m365.connect", "m365.disconnect", "m365.search", "m365.attach", "m365.sync",
                   "m365.allow_send", "m365.digest_now",
-                  "phone.status", "phone.connect", "phone.disconnect", "phone.sync"}
+                  "phone.status", "phone.connect", "phone.disconnect", "phone.sync",
+                  "window.pop"}
 
 
 class Bridge(QObject):
@@ -27,6 +28,7 @@ class Bridge(QObject):
         self.service = service
         self.scheduler = scheduler
         self.hooks = window_hooks or {}
+        self.on_edit = None  # told after a change made in the main window (pop-out windows follow it)
         self._timer = QTimer(self)
         self._timer.setInterval(60_000)  # short, repeating; never a multi-day timer
         self._timer.timeout.connect(self.tick)
@@ -34,6 +36,12 @@ class Bridge(QObject):
     # ---- called by JS ----------------------------------------------------
     @Slot(str, str, result=str)
     def call(self, method: str, payload: str) -> str:
+        raw = self.run(method, payload)
+        if self.on_edit:
+            self.on_edit(method, raw)
+        return raw
+
+    def run(self, method: str, payload: str) -> str:
         try:
             args = json.loads(payload) if payload else {}
             if method in WINDOW_METHODS:

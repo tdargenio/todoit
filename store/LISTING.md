@@ -1,4 +1,4 @@
-# Store listing copy: v24.1.0.0
+# Store listing copy: v24.2.0.0
 
 Paste these into Partner Center → your app → the new submission → **Store listings → English (United States)**.
 
@@ -53,6 +53,7 @@ Then To-Do It Premium is $4.99/month. Cancel any time from your Microsoft accoun
 ```
 Rebuilt from the ground up.
 
+- NEW Work cards: double-click any task and it opens in a small window of its own with the dates, people, steps, note, files and comments; drag it to another screen, keep it on top, open as many as you like
 - NEW Week by week Tracker: everything to start, work on or finish this week, past due carried to the top in red, and a record of what got done each week; step back and forward through weeks
 - NEW Add to tracker in one line: type "Payroll every Tue and Thu" or "Sales tax the 20th quarterly" and the form fills itself; tap days for Tue & Thu or Mon–Wed
 - NEW Smart start dates: forget to set one and work shows up a week ahead for weekly tasks and a month ahead for monthly, quarterly and yearly ones

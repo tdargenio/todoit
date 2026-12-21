@@ -1,6 +1,6 @@
 # Builds release\v<version>\ToDoIt_<version>_x64.msix for upload to Partner Center.
 # Usage (from the project root):  powershell -ExecutionPolicy Bypass -File packaging\build_msix.ps1 -Version 24.0.9.0
-param([string]$Version = "24.1.0.0", [string]$Dist = "build\pkg-dist")  # -Dist lets you build while a test copy is open
+param([string]$Version = "24.2.0.0", [string]$Dist = "build\pkg-dist")  # -Dist lets you build while a test copy is open
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root

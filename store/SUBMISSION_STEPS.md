@@ -1,15 +1,15 @@
-# Publishing v24.1.0.0 to the Microsoft Store
+# Publishing v24.2.0.0 to the Microsoft Store
 
 Everything here happens in **Partner Center** (partner.microsoft.com → Apps and games → *To-Do It: A Smarter To-Do List/Planner*). You do the clicking; the files are ready.
 
-> **Before sending 24.1.0 to everyone** (a private package flight is fine now):
+> **Before sending 24.2.0 to everyone** (a private package flight is fine now):
 > 1. Publish the updated privacy page. It promises an update before phone sync is released.
 > 2. Have the phone app available: Settings tells people to get ToDo It on their phone.
 > 3. In the listing, change "stored only on your PC" to mention optional phone sync through the person's own OneDrive.
 > 4. In the certification notes, change "All data is stored locally" the same way.
 
 Ready files:
-- Package: `release\v24.1.0.0\ToDoIt_24.1.0.0_x64.msix`. It's unsigned; the Store signs it.
+- Package: `release\v24.2.0.0\ToDoIt_24.2.0.0_x64.msix`. It's unsigned; the Store signs it.
 - Listing text: `store\LISTING.md`
 - Screenshots: `store\screenshots\` (10 images, 1920×1080)
 
@@ -50,7 +50,7 @@ Ready files:
    - Support contact info: your support email.
 4. **Age ratings:** re-answer the questionnaire if it asks; it should be unchanged.
 5. **Packages:**
-   - Upload `ToDoIt_24.1.0.0_x64.msix`.
+   - Upload `ToDoIt_24.2.0.0_x64.msix`.
    - **Remove the old 23.0.3.0 package from this submission**, so every customer gets v24.
    - Partner Center should accept the package with no identity errors: it has the same name, publisher and app ID as v23.
    - **Device families:** Windows 10/11 Desktop. The minimum version is 10.0.17763 (Windows 10 1809), the same as before.
@@ -79,10 +79,10 @@ Ready files:
 ## Rebuilding the package later
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build_msix.ps1 -Version 24.1.0.0
+powershell -ExecutionPolicy Bypass -File packaging\build_msix.ps1 -Version 24.2.0.0
 ```
 
-- **The version must go up every time you upload** (24.1.0.0, 24.1.1.0, …).
+- **The version must go up every time you upload** (24.2.0.0, 24.1.1.0, …).
 - **The script runs all the tests first** and stops if any fail.
 
 ## Remaking the screenshots

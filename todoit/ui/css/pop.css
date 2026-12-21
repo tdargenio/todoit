@@ -1,0 +1,41 @@
+/* a task in a window of its own (pop.html) */
+.popw #pop{position:fixed;inset:0;display:flex;flex-direction:column;gap:12px;padding:14px 16px 16px;overflow:auto}
+.popw .ph{display:flex;align-items:center;gap:4px;flex:none}
+.popw .ph .eyebrow{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.popw .pb{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;color:var(--mut);cursor:pointer;font-size:16px;flex:none;background:none;border:1px solid transparent}
+.popw .pb:hover{color:var(--tx);background:var(--line)}
+.popw .pb.on{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 45%,transparent);background:color-mix(in srgb,var(--gold) 12%,transparent)}
+.popw .pb:focus-visible,.popw .sopt:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.popw h1{font:500 27px/1.12 'Cormorant Garamond',serif;overflow-wrap:anywhere;flex:none}
+.popw h1.dn{color:var(--mut);text-decoration:line-through;text-decoration-thickness:1px}
+.popw .strow{margin:0;flex:none}
+.popw .sticky-note{margin:0;flex:1 0 118px;display:flex;flex-direction:column}
+.popw .sticky-note textarea{flex:1;min-height:60px;resize:none;font-size:19px}
+.popw .sticky-note .snh b{margin-left:auto;font-weight:400;letter-spacing:0;text-transform:none;opacity:.75}
+.popw .psec{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--mut);display:flex;gap:8px;margin-bottom:4px}
+.popw .pst{display:flex;gap:10px;align-items:flex-start;padding:6px 2px;font-size:13.5px;line-height:1.4;cursor:pointer;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.popw .pst input{accent-color:var(--ac);width:16px;height:16px;flex:none;margin-top:1px}
+.popw .pst span{flex:1;min-width:0}
+.popw .pst.dn span{text-decoration:line-through;color:var(--dim)}
+.popw .pcm{font-size:13px;line-height:1.45;padding:6px 2px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;white-space:pre-wrap;user-select:text}
+.popw .pcm small{display:block;color:var(--dim);font-size:11px}
+.popw .pst small{color:var(--mut);font-size:11.5px;white-space:nowrap;padding-top:1px}
+.popw .pst.nx{background:linear-gradient(90deg,var(--acsoft),transparent);border-radius:8px;padding-left:8px;box-shadow:inset 2px 0 0 var(--ac)}
+.popw .pbar{height:3px;border-radius:3px;background:var(--line2);overflow:hidden;margin:2px 0 6px}.popw .pbar div{height:100%;background:linear-gradient(90deg,var(--ac),var(--gold))}
+.popw .eyebrow.late,.popw .pf.late div{color:#FF6B7D}
+.popw .pfacts{flex:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 14px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--gold) 26%,transparent);border-radius:14px;background:linear-gradient(150deg,color-mix(in srgb,var(--card) 70%,transparent),color-mix(in srgb,var(--panel) 60%,transparent))}
+.popw .pf{display:flex;gap:9px;font-size:13px;line-height:1.35}.popw .pf.wide{grid-column:1/-1}
+.popw .pf>i{color:var(--gold);font-size:16px;margin-top:1px}.popw .pf>div{min-width:0;overflow-wrap:anywhere}
+.popw .pf small{display:block;font-size:11px;color:var(--mut)}
+.popw .pdoc{display:flex;gap:9px;align-items:center;padding:7px 2px;font-size:13px;cursor:pointer;border-bottom:1px solid var(--line)}
+.popw .pdoc i{color:var(--ac);font-size:16px}.popw .pdoc span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.popw .pdoc:hover span{text-decoration:underline}
+.popw .pdoc.need i,.popw .pdoc.need small{color:#F5B86B}
+.popw .pblk{flex:none}
+.popw .pblk .inp{margin-top:8px}
+.popw .pgone{margin:auto;text-align:center;color:var(--mut);font-size:14px;line-height:1.5}
+/* just the note */
+.popw.slim #pop{padding:10px;gap:8px}
+.popw.slim h1{font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.popw.slim .strow,.popw.slim .pfacts,.popw.slim .pblk{display:none}
+body.light.popw .stp{color:color-mix(in srgb,var(--c) 45%,#1E1B16)}
+body.light.popw .sopt:not(.on){opacity:.7}

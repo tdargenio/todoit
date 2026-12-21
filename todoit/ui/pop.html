@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ToDo It</title>
+<script>
+(function () { var p = localStorage.getItem('todoit.fx') || 'auto';
+  if (p === 'lite' || (p === 'auto' && localStorage.getItem('todoit.fxAuto') === 'lite')) document.documentElement.classList.add('fx-lite'); })();
+</script>
+<link rel="stylesheet" href="assets/tabler/tabler-icons.min.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/pop.css">
+</head>
+<body class="popw">
+<div class="amb"></div>
+<div id="pop"></div>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script src="js/themes.js"></script>
+<script src="js/api.js"></script>
+<script src="js/pop.js"></script>
+</body>
+</html>

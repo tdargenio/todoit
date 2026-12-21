@@ -19,7 +19,7 @@ from PySide6.QtWidgets import QApplication, QGraphicsOpacityEffect, QMainWindow,
 from todoit import __version__
 from todoit.bridge import Bridge
 from todoit.dropper import DropCatcher
-from todoit import m365, mailhub, phonehub
+from todoit import m365, mailhub, phonehub, popout
 from todoit.core import paths
 from todoit.core.scheduler import Scheduler
 
@@ -152,18 +152,16 @@ class MainWindow(QMainWindow):
         prof.setPersistentStoragePath(str(web / "storage"))
         prof.setCachePath(str(web / "cache"))
         prof.setHttpCacheType(QWebEngineProfile.HttpCacheType.DiskHttpCache)
-        self.page = Page(prof, self.view)
+        self._profile = prof
+        self.page = self._make_page(self.view)
         self.page.setBackgroundColor(QColor("#00050F"))  # no white flash while loading
         self.view.setPage(self.page)
-        s = self.page.settings()
-        s.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True)
-        s.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
-        s.setAttribute(QWebEngineSettings.WebAttribute.ScrollAnimatorEnabled, True)
         if not DEV:
             self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
 
         self.bridge = Bridge(service, scheduler, window_hooks={
             "window.titlebar": self._titlebar,
+            "window.pop": lambda id, occ=None: self.pops.show(id, occ),
             "app.info": self._info,
             "app.open_data_folder": self._open_data_folder,
             "app.pick_save": self._pick_save,
@@ -187,6 +185,7 @@ class MainWindow(QMainWindow):
             "phone.disconnect": lambda: self.phone.disconnect(self._phone_bg),
             "phone.sync": lambda: self.phone.start(self._phone_bg),
         }, parent=self)
+        self.pops = popout.Popouts(self, self.bridge, self._make_page, resource_dir() / "ui", set_titlebar)
         # Microsoft 365: attached emails follow their thread (read-only, on a worker thread)
         self.mail = mailhub.MailHub(service, m365.make(paths.data_dir()), self.bridge.push,
                                     paths.data_dir() / "dropped")
@@ -224,11 +223,20 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(10000, self._reveal)  # never leave it up if the page fails to say so
         self._restore()
 
+    def _make_page(self, parent) -> Page:
+        page = Page(self._profile, parent)
+        s = page.settings()
+        s.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True)
+        s.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
+        s.setAttribute(QWebEngineSettings.WebAttribute.ScrollAnimatorEnabled, True)
+        return page
+
     # hooks the UI can call
     def _titlebar(self, color: str = "#00050F", dark: bool = True):
         set_titlebar(int(self.winId()), color, dark)
         self.setStyleSheet(f"QMainWindow{{background:{color}}}")
         self.page.setBackgroundColor(QColor(color))
+        self.pops.theme(color, dark)
         return True
 
     def _info(self):
@@ -237,7 +245,7 @@ class MainWindow(QMainWindow):
             remote = bool(ctypes.windll.user32.GetSystemMetrics(0x1000))  # SM_REMOTESESSION
         except Exception:
             pass
-        return {"version": __version__, "data_dir": str(paths.data_dir()), "dev": DEV, "remote": remote}
+        return {"version": __version__, "data_dir": str(paths.data_dir()), "dev": DEV, "remote": remote, "popout": True}
 
     def _open_data_folder(self):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(paths.data_dir())))
@@ -459,6 +467,7 @@ class MainWindow(QMainWindow):
         return True
 
     def closeEvent(self, ev):
+        self.pops.close_all()
         QSettings("ToDoIt", "window").setValue("geometry", self.saveGeometry())
         super().closeEvent(ev)
 

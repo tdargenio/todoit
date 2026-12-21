@@ -630,8 +630,16 @@ function ruleFrom(kind, date) { const d = date ? parseIso(date) : new Date(); co
   return { '': null, daily: { freq: 'daily', interval: 1 }, weekdays: { freq: 'weekly', interval: 1, byweekday: [0, 1, 2, 3, 4] }, weekly: { freq: 'weekly', interval: 1, byweekday: [wd] }, monthly: { freq: 'monthly', interval: 1, bymonthday: [d.getDate()] }, yearly: { freq: 'yearly', interval: 1 } }[kind]; }
 function ruleKind(r) { if (!r) return ''; if (r.freq === 'weekly' && r.byweekday && r.byweekday.length === 5) return 'weekdays'; return r.freq || ''; }
 
+let LAST_OPEN = null;
+async function popOut(id, occ) { LAST_OPEN = null; closeLayer(); $('.spop')?.remove(); await call('window.pop', { id, occ: occ || null }); }
+document.addEventListener('click', e => { const l = LAST_OPEN; if (!S.popout || e.detail < 2 || !l || Date.now() - l.t > 600) return; e.preventDefault(); e.stopPropagation(); popOut(l.id, l.occ); window.__popAt = Date.now(); }, true);
+document.addEventListener('dblclick', e => { if (Date.now() - (window.__popAt || 0) < 300) e.stopPropagation(); }, true);
 async function openTask(id, occ, startTab) {
+  // a double-click opens the task in its own window: hold a mouse click for a moment to see if a second one follows
+  const clicked = S.popout && window.event?.type === 'click' && window.event.detail === 1; const mine = LAST_OPEN = { id, occ, t: Date.now() };
+  if (clicked) { await new Promise(r => setTimeout(r, 190)); if (LAST_OPEN !== mine) return; }
   let o; try { o = await call('task.get', { id, occ }); } catch (e) { return; }
+  if (S.popout && LAST_OPEN !== mine) return;
   occ = occ || o.occ || null;
   const kind = ruleKind2(o.rule); const st = o.status || (o.done ? 'done' : 'not_started');
   const lead = o.lead_days == null || o.lead_auto ? '' : String(o.lead_days); const rems = new Set(o.reminders || []);
@@ -666,7 +674,7 @@ async function openTask(id, occ, startTab) {
    <div class="tp" data-p="his" hidden><div id="tHis"></div></div>
    <div class="tp" data-p="fil" hidden><div id="tDocs"></div>
      ${(o.links || []).length ? `<div class="nsec" style="margin-top:16px"><i class="ti ti-link"></i>Older links</div>` : ''}<div id="tLinks">${(o.links || []).map(linkRow).join('')}</div></div>
-   <div style="display:flex;gap:8px;margin-top:16px"><span class="btn p" id="tSave"><i class="ti ti-check"></i>Save</span><span style="flex:1"></span>${!o.recurring && !(o.steps || []).length ? '<span class="btn g" id="tMerge" title="Make it a step of another task"><i class="ti ti-git-merge"></i></span>' : ''}<span class="btn d" id="tDel"><i class="ti ti-trash"></i></span><span class="btn g" id="tClose"><i class="ti ti-x"></i></span></div>
+   <div style="display:flex;gap:8px;margin-top:16px"><span class="btn p" id="tSave"><i class="ti ti-check"></i>Save</span>${S.popout ? '<span class="btn g" id="tPop" title="Open as a card in its own window (or double-click the task in a list)"><i class="ti ti-app-window"></i>Pop out</span>' : ''}<span style="flex:1"></span>${!o.recurring && !(o.steps || []).length ? '<span class="btn g" id="tMerge" title="Make it a step of another task"><i class="ti ti-git-merge"></i></span>' : ''}<span class="btn d" id="tDel"><i class="ti ti-trash"></i></span><span class="btn g" id="tClose"><i class="ti ti-x"></i></span></div>
    ${o.recurring ? '<div class="hint">Changes to repeat, people, steps, the sticky note and files apply to every repeat. Status, step check-offs, comments and the due date belong to this one.</div>' : ''}`, 'drawer');
   $$('.kseg [data-k]', d).forEach(b => b.onclick = () => { tKind = b.dataset.k; $$('.kseg [data-k]', d).forEach(x => x.classList.toggle('on', x === b)); });
   $('#tStar').onclick = () => { tPri = tPri ? 0 : 1; $('#tStar').classList.toggle('on', !!tPri); $('#tStar').innerHTML = `<i class="ti ti-star${tPri ? '-filled' : ''}"></i>`; };
@@ -768,6 +776,12 @@ async function openTask(id, occ, startTab) {
     else toast('ti-check', 'Saved');
     refresh(); };
   $('#tSave').onclick = save; $('#tClose').onclick = closeLayer;
+  if ($('#tPop')) $('#tPop').onclick = async () => { await save(); popOut(id, occ); };
+  // the same task edited in its own window while this panel is open: take over its note and check-offs
+  CUR_TASK.sync = async () => { const n = await call('task.get', { id, occ }).catch(() => null); if (!n || !$('#tNotes')) return;
+    if ($('#tNotes').value === (o.notes || '')) $('#tNotes').value = n.notes || ''; o.notes = n.notes;
+    (n.steps || []).forEach(s => { const row = $(`.st[data-sid="${s.id}"], .st[data-xid="${s.id}"]`, d); if (row) { $('.sck', row).checked = s.done; row.classList.toggle('dn', !!s.done); } }); syncSteps();
+    $$('.sopt', d).forEach(x => x.classList.toggle('on', x.dataset.s === (n.status || (n.done ? 'done' : 'not_started')))); if (!$('.tp[data-p=com]', d).hidden) loadComments(); };
   if ($('#tMerge')) $('#tMerge').onclick = () => pickTaskFor(id, $('#tTitle').value.trim() || o.title);
   d.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save(); if (e.key === 'Escape') closeLayer(); };
   $('#tDel').onclick = () => { if (!o.recurring) return confirmModal(`Delete “${o.title}”?`, 'This can’t be undone.', 'Delete', async () => { await call('task.delete', { id }); toast('ti-trash', 'Deleted'); refresh(); });
@@ -1030,12 +1044,13 @@ async function stickyPop(anchor, id) {
   $('.spop')?.remove(); const o = await call('task.get', { id }); const r = anchor.getBoundingClientRect();
   const m = document.createElement('div'); m.className = 'spop sticky-note';
   m.style.left = Math.min(innerWidth - 340, r.left) + 'px'; m.style.top = Math.min(innerHeight - 280, r.bottom + 8) + 'px';
-  m.innerHTML = `<div class="snh"><i class="ti ti-note"></i>${esc(o.title)}<span style="flex:1"></span><i class="ti ti-x" data-x title="Close"></i></div><textarea placeholder="Sticky note: how it's done, who to ask, where things live…">${esc(o.notes || '')}</textarea><div class="sns">Saves as you type</div>`;
+  m.innerHTML = `<div class="snh"><i class="ti ti-note"></i>${esc(o.title)}<span style="flex:1"></span>${S.popout ? '<i class="ti ti-app-window" data-pop title="Open in its own window" style="cursor:pointer"></i>' : ''}<i class="ti ti-x" data-x title="Close"></i></div><textarea placeholder="Sticky note: how it's done, who to ask, where things live…">${esc(o.notes || '')}</textarea><div class="sns">Saves as you type</div>`;
   document.body.appendChild(m); const ta = $('textarea', m); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
   let t, dirty = false; const saveN = async () => { if (!dirty) return; dirty = false; await call('task.update', { id, fields: { notes: ta.value } }); $('.sns', m).textContent = 'Saved'; };
   ta.oninput = () => { dirty = true; $('.sns', m).textContent = 'Saving…'; clearTimeout(t); t = setTimeout(saveN, 500); };
   const close = async () => { clearTimeout(t); await saveN(); m.remove(); removeEventListener('mousedown', out); refresh(); };
   const out = ev => { if (!m.contains(ev.target)) close(); };
+  if ($('[data-pop]', m)) $('[data-pop]', m).onclick = async () => { await close(); popOut(id, o.occ); };
   $('[data-x]', m).onclick = close; ta.onkeydown = e => { if (e.key === 'Escape') close(); };
   setTimeout(() => addEventListener('mousedown', out), 0);
 }
@@ -1728,13 +1743,15 @@ async function boot() {
   $$('#areaSw [data-a]').forEach(b => b.onclick = () => setArea(b.dataset.a));
   API.on(ev => { if (ev.type === 'toast') { toast(ev.icon || 'ti-info-circle', ev.text); bellCount(); } if (ev.type === 'changed') { refresh(); if ($('#layer .drawer')) CUR_TASK?.reloadDocs?.(); }
     if (ev.type === 'm365') { S.m365Busy = false; S.m365 = { configured: ev.configured, signed_in: ev.signed_in, account: ev.account, name: ev.name, can_send: ev.can_send }; if (S.view === 'settings') go('settings', false); if ($('#layer .drawer')) CUR_TASK?.reloadDocs?.(); }
+    if (ev.type === 'edited') { phoneSoon('task.update'); refresh(); if ($('#layer .drawer') && CUR_TASK?.id === ev.id) CUR_TASK.sync?.(); }
+    if (ev.type === 'open') { closeLayer(); openTask(ev.id, ev.occ); }
     if (ev.type === 'phone') { S.phoneBusy = false; S.phone = ev; if (S.view === 'settings') go('settings', false); }
     if (ev.type === 'm365.results') S.mailResults?.(ev); if (ev.type === 'license') renderPrem().then(refresh); if (ev.type === 'drag') onDrag(ev); if (ev.type === 'drop') onDrop(ev); });
   const [theme, reduce, tourDone, area] = await Promise.all(['theme', 'reduce_motion', 'tour_done', 'area_filter'].map(k => API.call('settings.get', { key: k }).catch(() => null)));
   S.area = area || 'all'; markArea(); await setTheme(theme || 'Ambiance', false); S.reduce = !!reduce; document.body.classList.toggle('reduce', S.reduce);
   __t.settings = Math.round(performance.now()); await go('today'); __t.today = Math.round(performance.now()); await renderPrem(); if (S.lic?.state === 'expired' && tourDone) setTimeout(paywall, 900); API.call('inbox.list', {}).then(i => $('#cInbox').textContent = i.length || '').catch(() => { });
   API.start(); bellCount();
-  API.call('app.info', {}).then(i => { S.privacyUrl = i?.privacy_url; }).catch(() => { });
+  API.call('app.info', {}).then(i => { S.privacyUrl = i?.privacy_url; S.popout = !!i?.popout; }).catch(() => { });
   API.call('m365.status', {}).then(st => { S.m365 = st; }).catch(() => { S.m365 = { configured: false }; });
   API.call('phone.status', {}).then(st => { S.phone = st; }).catch(() => { S.phone = { configured: false }; });
   API.call('settings.get', { key: 'autolink' }).then(v => { S.autolink = v !== false; }).catch(() => { });
