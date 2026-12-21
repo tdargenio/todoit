@@ -179,6 +179,15 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
           r.created = t.title;
           r.today = (await API.call('today', {})).items?.length ?? 'n/a';
           r.license = await API.call('license.status', {});
+          // Outlook calendar, with a pretend account (the check sets TODOIT_M365_FAKE)
+          const nap = ms => new Promise(res => setTimeout(res, ms));
+          await API.call('m365.allow_calendar', {}); await nap(4000);
+          r.calendar = await API.call('m365.status', {});
+          r.meetings = ((await API.call('today', {})).meetings || []).map(m => m.subject);
+          document.querySelector('.nav[data-v=today]').click(); await nap(1500);
+          r.meeting_rows = document.querySelectorAll('.mrow').length;
+          if (r.meetings.length) { const m = (await API.call('today', {})).meetings.find(x => x.id === 'budget'); r.meeting_step = (await API.call('meeting.link', { id: m.id, to: t.id })).link?.kind; await API.call('meeting.unlink', { id: m.id }); }
+          await API.call('m365.calendar_off', {}); r.meetings_off = (await API.call('today', {})).meetings.length;
           r.code = await API.call('license.redeem', { code: '9T3U-TR2A-TRHZ' }).then(() => 'accepted', e => 'refused');
           // phone sync, through a plain folder in the app's own container (no Microsoft sign-in here)
           await API.call('settings.set', { key: 'phone_sync', value: { on: true, via: 'folder', folder: r.info.data_dir + '/phone-smoke' } });

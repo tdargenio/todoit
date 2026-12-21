@@ -180,6 +180,9 @@ class MainWindow(QMainWindow):
             "m365.sync": self._m365_sync,
             "m365.allow_send": self._m365_allow_send,
             "m365.digest_now": lambda: self._m365_digest(force=True),
+            "m365.allow_calendar": self._m365_allow_calendar,
+            "m365.calendar_off": self._m365_calendar_off,
+            "m365.calendar_sync": self._m365_calendar,
             "phone.status": lambda: self.phone.status(),
             "phone.connect": lambda: self.phone.connect(self._phone_bg, int(self.winId())),
             "phone.disconnect": lambda: self.phone.disconnect(self._phone_bg),
@@ -190,12 +193,13 @@ class MainWindow(QMainWindow):
         self.mail = mailhub.MailHub(service, m365.make(paths.data_dir()), self.bridge.push,
                                     paths.data_dir() / "dropped")
         self._mail_syncing = False
+        self._cal_syncing = False
         self.mail_done.connect(self._on_mail)
         self._mail_timer = QTimer(self)
         self._mail_timer.setInterval(mailhub.SYNC_EVERY_MS)
-        self._mail_timer.timeout.connect(lambda: (self._m365_sync(quiet=True), self._m365_digest()))
+        self._mail_timer.timeout.connect(lambda: (self._m365_sync(quiet=True), self._m365_calendar(), self._m365_digest()))
         self._mail_timer.start()
-        QTimer.singleShot(6000, lambda: (self._m365_sync(quiet=True), self._m365_digest()))
+        QTimer.singleShot(6000, lambda: (self._m365_sync(quiet=True), self._m365_calendar(), self._m365_digest()))
         # phone sync: the phone app reads a snapshot from the person's own OneDrive and sends back taps
         from todoit import __version__
         self.phone = phonehub.PhoneHub(service, phonehub.make_account(paths.data_dir()), __version__)
@@ -354,12 +358,15 @@ class MainWindow(QMainWindow):
         evs: list = []
         try:
             if tag == "signin":
-                evs = self.mail.apply_sign_in(res)
+                evs = self.mail.apply_sign_in(res, ctx.get("cal", False))
                 if res.get("ok"):
+                    QTimer.singleShot(100, lambda: self._m365_calendar(quiet=False))
                     QTimer.singleShot(300, lambda: self._m365_sync(quiet=False))
             elif tag == "signout":
-                evs = [{"type": "m365", **self.mail.status()},
-                       {"type": "toast", "icon": "ti-plug-connected-x", "text": "Disconnected from Microsoft 365"}]
+                evs = self.mail.apply_sign_out()
+            elif tag == "calendar":
+                self._cal_syncing = False
+                evs = self.mail.apply_calendar(res, ctx.get("quiet", True))
             elif tag == "sync":
                 self._mail_syncing = False
                 evs = self.mail.apply_sync(res, ctx.get("quiet", True))
@@ -384,7 +391,25 @@ class MainWindow(QMainWindow):
         return self.mail.status()
 
     def _m365_connect(self):
-        self._mail_bg("signin", self.mail.net_sign_in, int(self.winId()))
+        # reconnecting with the calendar already switched on asks for it again in the same sign-in
+        self._mail_bg("signin", self.mail.net_sign_in, int(self.winId()), False, self.mail.status()["cal_on"])
+        return {"started": True}
+
+    def _m365_allow_calendar(self):
+        self._mail_bg("signin", self.mail.net_sign_in, int(self.winId()), False, True, cal=True)
+        return {"started": True}
+
+    def _m365_calendar_off(self):
+        st = self.mail.calendar_off()
+        self.bridge.push({"type": "m365", **st})
+        return st
+
+    def _m365_calendar(self, quiet: bool = True):
+        span = None if self._cal_syncing else self.mail.calendar_window()
+        if not span:
+            return {"started": False}
+        self._cal_syncing = True
+        self._mail_bg("calendar", self.mail.net_calendar, *span, quiet=quiet)
         return {"started": True}
 
     def _m365_allow_send(self):

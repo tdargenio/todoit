@@ -39,3 +39,4 @@
 .popw.slim .strow,.popw.slim .pfacts,.popw.slim .pblk{display:none}
 body.light.popw .stp{color:color-mix(in srgb,var(--c) 45%,#1E1B16)}
 body.light.popw .sopt:not(.on){opacity:.7}
+.popw .pjoin{background:none;border:0;padding:0;font:inherit;color:var(--ac);cursor:pointer;text-decoration:underline}

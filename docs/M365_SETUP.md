@@ -31,6 +31,8 @@ Microsoft Entra. The result is an **Application (client) ID**, which is not a se
 5. **API permissions → Add a permission → Microsoft Graph → Delegated → Mail.Read** → Add.
    Add **Mail.Send** (Delegated) the same way. It's only requested from people who switch on the
    daily digest email (Settings → Notifications), and it's used only to email them their own digest.
+   Add **Calendars.ReadBasic** (Delegated) too. It's only requested from people who switch on their Outlook
+   calendar (Settings → Microsoft 365). It gives titles, times, places and organizers, never descriptions or attachments.
    Keep `User.Read`. No client secret or certificate is needed: desktop apps are public clients.
 
 ## For people at a company
@@ -40,7 +42,8 @@ Microsoft Entra. The result is an **Application (client) ID**, which is not a se
    "verified".
 7. Organizations that restrict user consent show "Need admin approval". An admin approves
    "ToDo It" once (Entra admin center → Enterprise applications, or the admin-consent link) and
-   everyone in the company can connect. Permissions requested: read mail, basic profile.
+   everyone in the company can connect. Permissions requested: read mail, basic profile, and basic calendar
+   details for people who switch the calendar on.
 
 ## Notes
 

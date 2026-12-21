@@ -16,6 +16,7 @@ from pathlib import Path
 
 from . import attach, db, learn, licensing, linker, nlp, paths, recurrence
 from .db import transaction
+from .meetings import Meetings
 
 _UNSET: Any = object()
 
@@ -113,6 +114,15 @@ METHODS: dict[str, str] = {
     "recap.daily": "recap_daily",
     "export.excel": "export_excel",
     "account.status": "account_status",
+    "meeting.get": "meeting_get",
+    "meeting.next.get": "meeting_next_get",
+    "meeting.link": "meeting_link",
+    "meeting.task": "meeting_task",
+    "meeting.unlink": "meeting_unlink",
+    "meeting.nosuggest": "meeting_nosuggest",
+    "meeting.hide": "meeting_hide",
+    "meetings.hidden.get": "meetings_hidden_get",
+    "meetings.unhide": "meetings_unhide",
 }
 
 
@@ -359,7 +369,7 @@ def _reminders(v: Any) -> list[int]:
     return sorted(vals, reverse=True)
 
 
-class Service:
+class Service(Meetings):
     def __init__(self, conn: sqlite3.Connection, clock: Callable[[], datetime] | None = None,
                  files_dir: Path | None = None):
         self.conn = conn
@@ -903,6 +913,7 @@ class Service:
         items = self._range(d, d, area).get(d.isoformat(), [])
         done = sum(1 for o in items if o["done"])
         left = len(items) - done
+        meets = self._meetings_by_day(d, d, area, suggest=True).get(d.isoformat(), [])
         return {
             "date": d.isoformat(),
             "greeting": self._greeting(),
@@ -914,6 +925,8 @@ class Service:
             "steps": self.steps_agenda(d.isoformat(), d.isoformat(), area,
                                        carry=d == self.today_date()).get(d.isoformat(), []),
             "spans": self._spans(d, d, area).get(d.isoformat(), []),
+            "meetings": meets,
+            "meeting_day": self._meeting_day(d, meets),
             **self._today_work(d, area),
         }
 
@@ -1107,7 +1120,9 @@ class Service:
         if not wdays:
             return {"planned": 0}
         rng = self._range(mon, sun, area)
-        load = {d: len(work.get(d.isoformat(), [])) + len(rng.get(d.isoformat(), [])) for d in wdays}
+        meets = self._meetings_by_day(mon, sun)  # both areas: a busy day is a busy day
+        load = {d: len(work.get(d.isoformat(), [])) + len(rng.get(d.isoformat(), []))
+                + sum(b - a for a, b in self._busy(meets.get(d.isoformat(), []))) / 90 for d in wdays}
         n = 0
         for c in ready:
             ok = [d for d in wdays if not c["due"] or d.isoformat() <= c["due"]] or [wdays[0]]
@@ -1142,9 +1157,11 @@ class Service:
                          "steps": sag.get(d.isoformat(), [])})
         work, ready = self._work_week(monday, monday + timedelta(days=6), area)
         spans = self._spans(monday, monday + timedelta(days=6), area)
+        meets = self._meetings_by_day(monday, monday + timedelta(days=6), area, suggest=True)
         for d in days:
             d["work"] = work.get(d["date"], [])
             d["spans"] = spans.get(d["date"], [])
+            d["meetings"] = meets.get(d["date"], [])
         return {"start": monday.isoformat(), "days": days, "ready": ready,
                 "pending": self._pending(area)}
 
@@ -1162,12 +1179,14 @@ class Service:
         if ((grid_end - grid_start).days + 1) // 7 < 5:
             grid_end += timedelta(days=7)
         rng = self._range(grid_start, grid_end, area)
+        meets = self._meetings_by_day(grid_start, grid_end, area)
         weeks, d = [], grid_start
         while d <= grid_end:
             row = []
             for _ in range(7):
                 row.append({"date": d.isoformat(), "num": d.day, "in_month": d.month == month,
-                            "is_today": d == today, "items": rng.get(d.isoformat(), [])})
+                            "is_today": d == today, "items": rng.get(d.isoformat(), []),
+                            "meetings": meets.get(d.isoformat(), [])})
                 d += timedelta(days=1)
             weeks.append(row)
         return {"year": year, "month": month, "weeks": weeks}
@@ -1175,7 +1194,8 @@ class Service:
     def day(self, date: str | None = None, area: str | None = None) -> dict:
         area = _area(area)
         d = recurrence.to_date(_iso(date)) if date else self.today_date()
-        return {"date": d.isoformat(), "items": self._range(d, d, area).get(d.isoformat(), [])}
+        return {"date": d.isoformat(), "items": self._range(d, d, area).get(d.isoformat(), []),
+                "meetings": self._meetings_by_day(d, d, area, suggest=True).get(d.isoformat(), [])}
 
     def parse(self, text: str = "") -> dict:
         return nlp.parse(text, self.now(), self.conn)

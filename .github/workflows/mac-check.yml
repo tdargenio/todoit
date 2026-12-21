@@ -36,7 +36,7 @@ jobs:
       - name: Open it (smoke test)
         run: |
           APP="build/dd/Build/Products/Release/ToDo It.app"
-          "$APP/Contents/MacOS/ToDo It" --smoke &
+          TODOIT_M365_FAKE=1 "$APP/Contents/MacOS/ToDo It" --smoke &
           for i in $(seq 1 75); do sleep 1; kill -0 $! 2>/dev/null || break; done
           kill $! 2>/dev/null || true
           D="$HOME/Library/Containers/com.tdargenio.todoit/Data/Library/Application Support/ToDoIt"
@@ -44,7 +44,7 @@ jobs:
           mkdir -p smoke && cp "$D"/smoke.json "$D"/smoke.png "$D"/card.png "$D"/todoit.log smoke/ 2>/dev/null || true
           log show --last 3m --predicate 'process == "ToDo It"' --style compact 2>/dev/null | tail -80 > smoke/system.log || true
           cat smoke/smoke.json || { echo "no smoke result"; cat smoke/system.log; exit 1; }
-          python3 -c "import json,sys; r=json.load(open('smoke/smoke.json')); sys.exit(0 if r.get('created')=='Mac smoke test' and not r.get('core_error') and not r.get('error') and r['phone'].get('last_ok') and not r['phone'].get('error') and r.get('phone_card') and (r.get('card') or {}).get('visible') and r['card_note']=='First line + typed on the card' and r['card_step'] and r['card_after']['title']=='Renamed in the main window' and r['card_after']['level']>0 and r['card_kept'] and r['card_closed'] else 1)"
+          python3 -c "import json,sys; r=json.load(open('smoke/smoke.json')); sys.exit(0 if r.get('created')=='Mac smoke test' and not r.get('core_error') and not r.get('error') and r['phone'].get('last_ok') and not r['phone'].get('error') and r.get('phone_card') and (r.get('card') or {}).get('visible') and r['card_note']=='First line + typed on the card' and r['card_step'] and r['card_after']['title']=='Renamed in the main window' and r['card_after']['level']>0 and r['card_kept'] and r['card_closed'] and 'Budget planning' in r['meetings'] and r['meeting_rows'] and r['meeting_step']=='step' and r['meetings_off']==0 else 1)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

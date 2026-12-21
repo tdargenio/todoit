@@ -95,6 +95,7 @@ class Core:
         self.mail = mail or mailhub.MailHub(self.service, m365.make(paths.data_dir()), push, paths.data_dir() / "dropped")
         self.ticking = False
         self.syncing = False
+        self.cal_syncing = False
         self.next_tick = 0.0
         self.next_mail = time.monotonic() + 6
         self.phonehub = phonehub
@@ -155,7 +156,15 @@ class Core:
         if method == "m365.status":
             return m.status()
         if method == "m365.connect":
-            return self.bg("signin", m.net_sign_in, None)
+            return self.bg("signin", m.net_sign_in, None, False, m.status()["cal_on"])
+        if method == "m365.allow_calendar":
+            return self.bg("signin", m.net_sign_in, None, False, True, cal=True)
+        if method == "m365.calendar_off":
+            st = m.calendar_off()
+            push({"type": "m365", **st})
+            return st
+        if method == "m365.calendar_sync":
+            return self.calendar(a.get("quiet", True))
         if method == "m365.allow_send":
             return self.bg("signin", m.net_sign_in, None, True)
         if method == "m365.disconnect":
@@ -181,6 +190,13 @@ class Core:
             self.syncing = True
         return self.bg("sync", self.mail.net_sync, items, quiet=quiet)
 
+    def calendar(self, quiet=True) -> dict:
+        span = None if self.cal_syncing else self.mail.calendar_window()
+        if not span:
+            return {"started": False}
+        self.cal_syncing = True
+        return self.bg("calendar", self.mail.net_calendar, *span, quiet=quiet)
+
     def digest(self, force=False) -> dict:
         from todoit.core import digest
         d = digest.build(self.service) if force and self.mail.status()["signed_in"] else self.mail.digest_due(self.service.now())
@@ -192,12 +208,15 @@ class Core:
         m, evs = self.mail, []
         try:
             if tag == "signin":
-                evs = m.apply_sign_in(res)
+                evs = m.apply_sign_in(res, ctx.get("cal", False))
                 if res.get("ok"):
+                    self.calendar(quiet=False)
                     self.sync(quiet=False)
             elif tag == "signout":
-                evs = [{"type": "m365", **m.status()},
-                       {"type": "toast", "icon": "ti-plug-connected-x", "text": "Disconnected from Microsoft 365"}]
+                evs = m.apply_sign_out()
+            elif tag == "calendar":
+                self.cal_syncing = False
+                evs = m.apply_calendar(res, ctx.get("quiet", True))
             elif tag == "sync":
                 self.syncing = False
                 evs = m.apply_sync(res, ctx.get("quiet", True))
@@ -233,6 +252,7 @@ class Core:
             self.next_mail = now + self.mailhub.SYNC_EVERY_MS / 1000
             try:
                 self.sync(quiet=True)
+                self.calendar()
                 self.digest()
             except Exception:
                 log.exception("mail timer failed")

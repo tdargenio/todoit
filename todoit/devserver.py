@@ -40,18 +40,37 @@ def hub():
     return HUB
 
 
+def calendar(h, quiet=True):
+    from todoit.mailhub import run
+    span = h.calendar_window()
+    if span:
+        PENDING_EVENTS.extend(h.apply_calendar(run(h.net_calendar, *span), quiet))
+
+
 def m365_call(method: str, p: dict):
     from todoit.mailhub import run
     h = hub()
     if method == "m365.status":
         return h.status()
     if method == "m365.connect":
-        res = run(h.net_sign_in, None)
+        res = run(h.net_sign_in, None, False, h.status()["cal_on"])
         PENDING_EVENTS.extend(h.apply_sign_in(res))
         PENDING_EVENTS.extend(h.apply_sync(run(h.net_sync, h.to_sync()), quiet=True))
+        calendar(h)
+    elif method == "m365.allow_calendar":
+        PENDING_EVENTS.extend(h.apply_sign_in(run(h.net_sign_in, None, False, True), cal=True))
+        calendar(h)
+    elif method == "m365.calendar_off":
+        PENDING_EVENTS.append({"type": "m365", **h.calendar_off()})
+    elif method == "m365.calendar_sync":
+        calendar(h, p.get("quiet", True))
+    elif method == "m365.fake_event":  # test helper: something changes in Outlook (fields=None cancels it)
+        ev = next(e for e in h.m.events if e["id"] == p["id"])
+        h.m.events.remove(ev) if p.get("fields") is None else ev.update(p["fields"])
+        calendar(h)
     elif method == "m365.disconnect":
         h.net_sign_out()
-        PENDING_EVENTS.append({"type": "m365", **h.status()})
+        PENDING_EVENTS.extend(h.apply_sign_out())
     elif method == "m365.search":
         res = run(h.net_search, p.get("q", ""))
         PENDING_EVENTS.append({"type": "m365.results", "token": p.get("token"), "ok": res["ok"],

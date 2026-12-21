@@ -60,8 +60,9 @@ async function setTheme(name, save = true) {
 }
 
 // ---------- shared bits ----------
-function taskRow(o) {
+function taskRow(o, mt) {
   const meta = [];
+  if (mt) meta.push(`<i class="ti ti-calendar-event" style="color:var(--gold)"></i>Meeting, ${mSpan(mt)}`);
   if (o.recurring && o.rule_text) meta.push(`<i class="ti ti-repeat"></i>${esc(o.rule_text)}`);
   if (o.steps && o.steps.length) meta.push(`<i class="ti ti-list-check"></i>${o.steps_done} of ${o.steps.length} steps`);
   if (o.overdue) meta.push(`<span style="color:#ff9a8a">Carried over</span>`);
@@ -69,7 +70,7 @@ function taskRow(o) {
   return `<div class="task ${o.done ? 'done' : ''} ${o.overdue ? 'over' : ''}" data-id="${o.id}" data-occ="${o.occ || ''}">
     <div class="cb" title="Complete"><i class="ti ti-check"></i></div><span class="tm">${o.time ? fmtTime(o.time) : '—'}</span>
     <div style="min-width:0"><div class="nm">${esc(o.title)}</div>${meta.length ? `<div class="meta">${meta.join('<span>·</span>')}</div>` : ''}</div>
-    <span class="tag"><b style="background:${catColor(o.category)}"></b>${esc(o.category)}</span></div>`;
+    ${mt ? mJoin(mt) : ''}<span class="tag"><b style="background:${catColor(o.category)}"></b>${esc(o.category)}</span></div>`;
 }
 const lockTag = k => k === 'firm' ? '<i class="ti ti-lock lkk" title="Firm deadline: stays on its date"></i>' : '';
 const stepAgendaRow = x => `<div class="srow ${x.late && x.firm ? 'late' : ''}" data-id="${x.id}" data-occ="${x.occ || ''}" data-sid="${esc(x.step_id)}"><div class="cb" title="Step done"><i class="ti ti-check"></i></div>
@@ -117,6 +118,69 @@ ${Array.from({ length: 24 }, (_, i) => { const a = i / 24 * 2 * Math.PI - Math.P
 <circle cx="48" cy="48" r="4" fill="var(--gold)"/></svg>`; }
 const empty = (icon, title, body) => `<div class="empty"><i class="ti ${icon}"></i><div class="serif">${title}</div><div>${body}</div></div>`;
 
+// ---------- Outlook meetings (read-only; shown between the tasks) ----------
+const mSpan = m => m.minutes >= 60 ? `${Math.floor(m.minutes / 60)} h${m.minutes % 60 ? ` ${m.minutes % 60} m` : ''}` : `${m.minutes} m`;
+const mOver = m => { if (m.all_day) return m.end_date < todayIso(); const [h, x] = m.start.split(':').map(Number), e = parseIso(m.date); e.setHours(h, x + m.minutes); return e <= new Date(); };
+const mJoin = m => m.online && !mOver(m) ? `<span class="btn sm mjoin" data-mjoin="${esc(m.online)}"><i class="ti ti-video"></i>Join</span>` : '';
+// a meeting that became a task on this same day shows as that task, not twice
+const mShown = (ms, day) => (ms || []).filter(m => !(m.link?.kind === 'task' && m.link.date === day));
+const mSteps = ms => new Set((ms || []).filter(m => m.link?.kind === 'step').map(m => m.link.step_id));
+const mOfTask = (ms, id) => (ms || []).find(m => m.link?.kind === 'task' && m.link.id === id);
+function meetingRow(m) {
+  const l = m.link, meta = [mSpan(m), m.location && esc(m.location), m.organizer && esc(m.organizer), m.tentative && 'not accepted yet'].filter(Boolean);
+  return `<div class="mrow ${mOver(m) && (!l || l.done) ? 'past' : ''} ${l?.done ? 'done' : ''}" data-m="${esc(m.id)}">
+    ${l ? `<div class="cb" data-mdone title="Done"><i class="ti ti-check"></i></div>` : '<i class="ti ti-calendar-event mic"></i>'}<span class="tm">${fmtTime(m.start)}</span>
+    <div class="mb"><div class="nm">${esc(m.subject)}</div><div class="meta">${meta.join('<span>·</span>')}${l ? `<span>·</span><span class="mlk"><i class="ti ti-list-check"></i>${l.kind === 'step' ? 'Step of ' : ''}${esc(l.title)}</span>` : ''}</div>
+      ${m.suggest ? `<div class="msug"><i class="ti ti-sparkles"></i><span>Part of <b>${esc(m.suggest.title)}</b>?</span><span class="btn sm" data-myes="${m.suggest.id}">Add as step</span><span class="btn g sm" data-mno>No</span></div>` : ''}</div>${mJoin(m)}</div>`;
+}
+const meetingCard = m => `<div class="mtc ${mOver(m) ? 'past' : ''} ${m.link?.done ? 'done' : ''}" data-m="${esc(m.id)}" title="${esc(m.subject)}"><span class="t">${m.all_day ? 'All day' : fmtTime(m.start)}</span><span class="n">${esc(m.subject)}</span>${m.link ? '<i class="ti ti-list-check" title="On your tracker"></i>' : m.suggest ? '<i class="ti ti-sparkles" title="Looks related to one of your tasks"></i>' : ''}</div>`;
+const allDayChips = ms => ms.length ? `<div class="anytime">${ms.map(m => `<span class="tag mchip" data-m="${esc(m.id)}"><i class="ti ti-calendar-event"></i>${esc(m.subject)}</span>`).join('')}</div>` : '';
+function meetingLine(d) {
+  if (!d) return ''; const f = d.free;
+  return `<div class="mline"><i class="ti ti-calendar-event"></i>${d.count} meeting${d.count === 1 ? '' : 's'}${d.minutes ? ` · ${mSpan(d)}` : ''}${f ? ` · <b>free ${fmtTime(f.start)} to ${fmtTime(f.end)}</b>` : ''}</div>`;
+}
+async function meetingStep(id, to, always) {
+  const m = await call('meeting.link', { id, to, always: !!always });
+  toast('ti-list-check', `Added to “${m.link.title}” as a step${always ? ', and each time it repeats' : ''}`, () => call('meeting.unlink', { id }), () => openTask(m.link.id, m.link.occ)); refresh();
+}
+function bindMeetings(root = document) {
+  $$('[data-mjoin]', root).forEach(b => b.onclick = e => { e.stopPropagation(); API.call('app.open_path', { target: b.dataset.mjoin }).catch(() => { }); });
+  $$('[data-m]', root).forEach(r => { const id = r.dataset.m; r.onclick = () => meetingModal(id);
+    const y = $('[data-myes]', r); if (y) y.onclick = e => { e.stopPropagation(); meetingStep(id, y.dataset.myes); };
+    const n = $('[data-mno]', r); if (n) n.onclick = async e => { e.stopPropagation(); await call('meeting.nosuggest', { id }); refresh(); };
+    const c = $('[data-mdone]', r); if (c) c.onclick = async e => { e.stopPropagation(); const done = !r.classList.contains('done'); r.classList.toggle('done', done); if (done) burst(r);
+      const l = (await call('meeting.get', { id })).link; if (l) await (l.kind === 'step' ? call('task.step', { id: l.id, occ: l.occ, step_id: l.step_id, done }) : call('task.complete', { id: l.id, done })); setTimeout(refresh, done ? 450 : 0); }; });
+}
+async function meetingModal(id) {
+  let m; try { m = await call('meeting.get', { id }); } catch (e) { return refresh(); }
+  const l = m.link, day = `${niceDate(m.date)}${m.end_date !== m.date ? ' to ' + niceDate(m.end_date) : ''}`;
+  const fact = (ic, t) => t ? `<div class="mf"><i class="ti ${ic}"></i><span>${t}</span></div>` : '';
+  layer(`<div class="eyebrow">Outlook meeting</div><div class="serif" style="font-size:30px;line-height:1.12;margin:8px 0 12px;overflow-wrap:anywhere">${esc(m.subject)}</div>
+    ${fact('ti-clock', `${esc(day)}${m.all_day ? ' · all day' : ` · ${fmtTime(m.start)} to ${fmtTime(m.end)}`}`)}${fact('ti-map-pin', esc(m.location || ''))}${fact('ti-user', esc(m.organizer || ''))}${m.repeats ? fact('ti-repeat', 'Repeats') : ''}
+    <div style="display:flex;gap:8px;margin:14px 0 4px;flex-wrap:wrap">${mJoin(m)}${m.web ? '<span class="btn sm" id="mWeb"><i class="ti ti-external-link"></i>Open in Outlook</span>' : ''}</div>
+    ${l ? `<div class="mlinked"><i class="ti ti-list-check"></i><div><small>${l.kind === 'step' ? 'A step of' : 'On your tracker as'}</small><b>${esc(l.title)}</b></div><span class="btn sm" id="mGo">Open</span><span class="btn g sm" id="mUn">Remove</span></div>${m.always === 'step' || m.always === 'task' ? '<div class="hint">Every repeat in the next two weeks is added for you. Removing this one stops that.</div>' : ''}`
+      : `${m.repeats ? '<label class="alk" style="margin:12px 0 0"><input type="checkbox" id="mAll"><span>Do this every time the meeting repeats</span></label>' : ''}
+      <div class="dchoices"><div class="mpickt"><i class="ti ti-list-check"></i><div><b>Make it a step of a task</b><select class="inp" id="mTo"><option value="">Pick a task…</option>${m.candidates.map(c => `<option value="${c.id}" ${m.suggest?.id === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select></div><button class="btn p" id="mStep" ${m.suggest ? '' : 'disabled'}>Add</button></div>
+        <span id="mTask" role="button" tabindex="0"><i class="ti ti-circle-plus"></i><b>Make it its own task</b><small>${esc(niceDate(m.date))}${m.start ? ' at ' + fmtTime(m.start) : ''}. It moves if the meeting moves.</small></span>
+        <span id="mHide" role="button" tabindex="0"><i class="ti ti-eye-off"></i><b>Hide it here</b><small>It stays in Outlook. Bring it back in Settings.</small></span></div>`}
+    <div style="display:flex;justify-content:flex-end;margin-top:16px"><span class="btn g" id="mNo">Close</span></div>`, 'modal');
+  const root = $('#layer .modal'), all = () => !!$('#mAll')?.checked, on = (s, f) => { const x = $(s, root); if (x) { x.onclick = f; x.onkeydown = e => { if (e.key === 'Enter') f(); }; } };
+  bindMeetings(root); on('#mNo', closeLayer); on('#mWeb', () => API.call('app.open_path', { target: m.web }).catch(() => { }));
+  if ($('#mTo')) $('#mTo').onchange = e => { $('#mStep').disabled = !e.target.value; };
+  on('#mStep', async () => { const to = $('#mTo').value; if (!to) return; const a = all(); closeLayer(); await meetingStep(id, to, a); });
+  on('#mTask', async () => { const a = all(); closeLayer(); const r = await call('meeting.task', { id, always: a }); toast('ti-circle-check', `“${m.subject}” is on your tracker${a ? ', and each time it repeats' : ''}`, () => call('meeting.unlink', { id }), () => openTask(r.link.id)); refresh(); });
+  on('#mHide', async () => { const a = all(); closeLayer(); await call('meeting.hide', { id, always: a }); toast('ti-eye-off', 'Hidden here. It’s still in Outlook.', () => call('meeting.hide', { id, always: a, hidden: false })); refresh(); });
+  on('#mGo', () => { closeLayer(); openTask(l.id, l.occ); });
+  on('#mUn', async () => { closeLayer(); await call('meeting.unlink', { id }); toast('ti-calendar-event', 'Removed from your tracker. The meeting itself is unchanged.'); refresh(); });
+}
+// side-by-side columns for things that overlap on the day timeline: [{at, len}] in hours -> adds col and of
+function lanes(bs) {
+  bs.sort((a, b) => a.at - b.at || b.len - a.len); let group = [], end = -1;
+  const close = () => { const of = Math.max(0, ...group.map(b => b.col)) + 1; group.forEach(b => { b.of = of; }); group = []; };
+  for (const b of bs) { if (b.at >= end) { close(); end = -1; } const used = new Set(group.filter(x => x.at + x.len > b.at).map(x => x.col)); b.col = 0; while (used.has(b.col)) b.col++; group.push(b); end = Math.max(end, b.at + b.len); }
+  close(); return bs;
+}
+
 // ---------- capture (shared by Today + Brain) ----------
 function captureBox(id, placeholder) {
   return `<div id="${id}Wrap"><div class="capture glass"><i class="ti ti-sparkles sp"></i><input id="${id}" placeholder="${esc(placeholder)}" autocomplete="off" spellcheck="false"><span class="kbd">Enter</span></div>
@@ -162,15 +226,18 @@ V.today = async () => {
   $('#cToday').textContent = d.left || ''; S._sug = sug;
   const groups = [['Morning', o => o.time && o.time < '12:00'], ['Afternoon', o => o.time && o.time >= '12:00' && o.time < '17:00'], ['Evening', o => o.time && o.time >= '17:00'], ['Anytime', o => !o.time]];
   let list = '';
-  for (const [g, f] of groups) { const its = d.items.filter(f); if (its.length) list += `<div class="grp">${g}</div>` + its.map(taskRow).join(''); }
+  const meets = mShown(d.meetings, d.date), allDay = meets.filter(m => m.all_day), inMeet = mSteps(meets);
+  const rows = [...d.items.map(o => ({ time: o.time, html: taskRow(o, mOfTask(d.meetings, o.id)) })), ...meets.filter(m => !m.all_day).map(m => ({ time: m.start, html: meetingRow(m) }))].sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+  for (const [g, f] of groups) { const its = rows.filter(f); if (its.length) list += `<div class="grp">${g}</div>` + its.map(r => r.html).join(''); }
+  list = allDayChips(allDay) + list;
   // flexible steps: only the next one per task (the rest are "anytime before due"); firm-dated ones always show
-  const nextOnly = [], seenT = {}; for (const x of d.steps || []) { const k = x.id + '|' + (x.occ || ''); if (x.firm) { nextOnly.push(x); continue; } if (seenT[k]) { seenT[k]._more = (seenT[k]._more || 0) + 1; continue; } seenT[k] = x; nextOnly.push(x); }
+  const nextOnly = [], seenT = {}; for (const x of d.steps || []) { if (inMeet.has(x.step_id)) continue; const k = x.id + '|' + (x.occ || ''); if (x.firm) { nextOnly.push(x); continue; } if (seenT[k]) { seenT[k]._more = (seenT[k]._more || 0) + 1; continue; } seenT[k] = x; nextOnly.push(x); }
   if (nextOnly.length) list = `<div class="grp">Next steps</div>` + nextOnly.map(stepAgendaRow).join('') + list;
   if (d.spans?.length) list = `<div class="grp">Working on this week</div>` + d.spans.map(spanCard).join('') + list;
   if (d.work?.length) list = `<div class="grp">Planned work for today</div>` + d.work.map(c => workRow(c, 'plan')).join('') + list;
   if (d.rolled?.length) list = `<div class="grp" style="color:#F5B86B">Rolled over · pick it back up</div>` + d.rolled.map(c => workRow(c, 'rolled')).join('') + list;
   if (d.past_due?.length) list = `<div class="grp" style="color:#ff9a8a">Past due · firm deadlines</div>` + d.past_due.map(c => workRow(c, 'late')).join('') + list;
-  if (!d.items.length && !d.steps?.length && !d.work?.length && !d.rolled?.length && !d.past_due?.length && !d.spans?.length) list = empty('ti-sun-high', 'A clear day.', 'Capture something above, or pull a card in from the Week board.');
+  if (!d.items.length && !d.steps?.length && !d.work?.length && !d.rolled?.length && !d.past_due?.length && !d.spans?.length && !meets.length) list = empty('ti-sun-high', 'A clear day.', 'Capture something above, or pull a card in from the Week board.');
   const dt = parseIso(d.date);
   const sugHtml = sug.length ? sug.map((s, i) => `<div class="glass card ins" ${i ? '' : 'id="insight"'}>
       <div class="ct" style="color:var(--gold)"><i class="ti ti-brain" style="color:var(--gold)"></i>Learned from you</div>
@@ -187,7 +254,7 @@ V.today = async () => {
 <div style="display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:26px;align-items:end">
   <div><div class="eyebrow">${DOW[(dt.getDay() + 6) % 7]} · ${MONTHS[dt.getMonth()]} ${dt.getDate()}</div>
     <div class="h1" style="margin-top:10px">${esc(d.greeting)}.<br>${d.items.length ? (d.left ? `<em>${d.left} ${d.left === 1 ? 'thing' : 'things'}</em> left today.` : `<em>All done</em> for today.`) : `<em>Nothing</em> planned yet.`}</div>
-    <div class="sub">${esc(d.pace_text || '')}</div></div>
+    <div class="sub">${esc(d.pace_text || '')}</div>${meetingLine(d.meeting_day)}</div>
   <div class="glass card" style="display:flex;align-items:center;gap:18px" id="dial">${dial(d.pct)}
     <div><div class="eyebrow" style="color:var(--mut)">Today</div><div class="serif" style="font-size:34px">${d.pct}%</div><div style="font-size:12px;color:var(--mut)">${d.done} of ${d.items.length} complete</div></div></div>
 </div>
@@ -201,7 +268,7 @@ ${inbox.length ? `<div class="glass card inbc" id="inbox"><div class="ct"><i cla
 </div>`;
 };
 V.today.wire = (root) => {
-  bindTasks(root); bindWork(root);
+  bindTasks(root); bindWork(root); bindMeetings(root);
   bindCapture('cap', async (v, split) => { const r = await call('capture', split == null ? { text: v } : { text: v, split }); refresh();
     r.linked.forEach(linkedToast);
     for (const o of r.tasks) { const m = o.match;
@@ -243,12 +310,12 @@ V.week = async () => {
 ${past ? '' : `<div class="glass upn" id="pend" data-date=""><div class="uph"><i class="ti ti-stack-2" style="color:var(--gold);font-size:20px"></i><div><b>Up next</b> · ${w.ready.length ? `${w.ready.length} to plan` : 'all planned'}<div class="uhs">Anything whose start date has arrived waits here. Drag it onto a day or pick one. If the day passes and you didn’t work on it, it comes back here.</div></div>
   ${w.ready.length ? '<span class="btn p" id="autoPlan" style="margin-left:auto"><i class="ti ti-wand"></i>Plan my week</span>' : ''}</div>
   ${tray ? `<div class="upb">${tray}</div>` : '<div class="uhs" style="padding:4px 2px 2px">Nothing waiting. Drag a planned card back here to unplan it.</div>'}</div>`}
-<div class="wk" id="wk">${w.days.map(d => `<div class="col glass ${d.is_today ? 'today' : ''} ${d.date < tIso ? 'pastd' : ''}" data-date="${d.date}"><div class="ch"><b>${d.label}</b><span>${d.num}</span></div>${(d.spans || []).map(spanCard).join('')}${(d.work || []).map(workCard).join('')}${nextSteps(d.steps).map(stepCard).join('')}${d.items.map(dueCard).join('')}<div class="add" data-add="${d.date}"><i class="ti ti-plus"></i>Add</div></div>`).join('')}</div>`;
+<div class="wk" id="wk">${w.days.map(d => `<div class="col glass ${d.is_today ? 'today' : ''} ${d.date < tIso ? 'pastd' : ''}" data-date="${d.date}"><div class="ch"><b>${d.label}</b><span>${d.num}</span></div>${mShown(d.meetings, d.date).map(meetingCard).join('')}${(d.spans || []).map(spanCard).join('')}${(d.work || []).map(workCard).join('')}${nextSteps((d.steps || []).filter(x => !mSteps(d.meetings).has(x.step_id))).map(stepCard).join('')}${d.items.map(dueCard).join('')}<div class="add" data-add="${d.date}"><i class="ti ti-plus"></i>Add</div></div>`).join('')}</div>`;
 };
 const spanCard = s => `<div class="spc ${s.done ? 'done' : ''} ${s.first ? 'first' : ''}" data-span="${s.id}" data-occ="${s.occ || ''}" style="--cc:${catColor(s.category)}" title="One task across these days"><i class="ti ti-arrows-right"></i><span class="n">${esc(s.title)}</span><small>${s.done ? 'Done' : 'due ' + esc(shortDate(s.due))}</small></div>`;
 document.addEventListener('click', e => { const c = e.target.closest('.spc[data-span]'); if (c && !e.defaultPrevented) openTask(c.dataset.span, c.dataset.occ || null); });
 V.week.wire = () => {
-  bindSteps();
+  bindSteps(); bindMeetings();
   const w = S._wk, sun = iso(addDays(parseIso(w.start), 6));
   $$('[data-wk]').forEach(b => b.onclick = () => { const n = +b.dataset.wk; S.weekStart = n ? iso(addDays(parseIso(S.weekStart), n)) : iso(mondayOf(new Date())); go('week'); });
   const planTo = async (id, occ, day, prev) => { await call('plan.set', { id, occ, day });
@@ -277,16 +344,20 @@ V.week.wire = () => {
 
 V.cal = async () => {
   const [m, day] = await Promise.all([call('month', { year: S.calY, month: S.calM }), call('day', { date: S.calSel })]);
-  const cells = m.weeks.flat().map(c => { const shown = c.items.slice(0, 3); return `<div class="cd ${c.in_month ? '' : 'o'} ${c.is_today ? 't' : ''} ${c.date === S.calSel ? 'sel' : ''}" data-day="${c.date}"><div class="n">${c.num}</div>${shown.map(o => `<div class="ev ${o.done ? 'done' : ''}" style="background:color-mix(in srgb,${catColor(o.category)} 18%,transparent);color:${catColor(o.category)}">${esc(o.title)}</div>`).join('')}${c.items.length > 3 ? `<div class="more">+${c.items.length - 3} more</div>` : ''}</div>`; }).join('');
+  const cells = m.weeks.flat().map(c => { const ms = mShown(c.meetings, c.date), n = c.items.length + ms.length, shown = c.items.slice(0, 3), mm = ms.slice(0, 3 - shown.length); return `<div class="cd ${c.in_month ? '' : 'o'} ${c.is_today ? 't' : ''} ${c.date === S.calSel ? 'sel' : ''}" data-day="${c.date}"><div class="n">${c.num}</div>${shown.map(o => `<div class="ev ${o.done ? 'done' : ''}" style="background:color-mix(in srgb,${catColor(o.category)} 18%,transparent);color:${catColor(o.category)}">${esc(o.title)}</div>`).join('')}${mm.map(m => `<div class="ev evm">${m.start ? `<b>${fmtTime(m.start).replace(':00', '').replace(' ', '').toLowerCase()}</b> ` : ''}${esc(m.subject)}</div>`).join('')}${n > 3 ? `<div class="more">+${n - 3} more</div>` : ''}</div>`; }).join('');
   const sel = parseIso(S.calSel); const timed = day.items.filter(o => o.time), anytime = day.items.filter(o => !o.time);
   const H0 = 6, now = new Date(), nowH = now.getHours() + now.getMinutes() / 60;
-  const blocks = timed.map(o => { const [h, mm] = o.time.split(':').map(Number); const st = h + mm / 60; return `<div class="blk ${o.done ? 'done' : ''}" data-id="${o.id}" data-occ="${o.occ || ''}" style="top:${(st - H0) * 56 + 6}px;height:50px;background:color-mix(in srgb,${catColor(o.category)} 16%,transparent);border-color:${catColor(o.category)}"><b style="font-weight:500">${esc(o.title)}</b><div style="font-size:11px;color:var(--mut)">${fmtTime(o.time)}</div></div>`; }).join('');
+  const hrs = t => { const [h, mm] = t.split(':').map(Number); return h + mm / 60; }, dm = mShown(day.meetings, S.calSel);
+  const bs = lanes([...timed.map(o => { const mt = mOfTask(day.meetings, o.id); return { at: hrs(o.time), len: Math.max(mt ? mt.minutes / 60 : 0, .9), o }; }), ...dm.filter(m => !m.all_day).map(m => ({ at: hrs(m.start), len: Math.max(m.minutes / 60, .45), m }))]);
+  const pos = b => `top:${(b.at - H0) * 56 + 6}px;height:${b.len * 56 - 3}px;left:calc(64px + (100% - 74px) * ${b.col / b.of});width:calc((100% - 74px) * ${1 / b.of} - 3px);right:auto`;
+  const blocks = bs.map(b => { const { o, m } = b; if (m) return `<div class="blk blkm ${mOver(m) ? 'past' : ''} ${b.len < .8 ? 'tiny' : ''}" data-m="${esc(m.id)}" title="${esc(m.subject)}" style="${pos(b)}"><b>${esc(m.subject)}</b><div>${fmtTime(m.start)}${m.location ? ' · ' + esc(m.location) : ''}</div></div>`;
+    return `<div class="blk ${o.done ? 'done' : ''}" data-id="${o.id}" data-occ="${o.occ || ''}" style="${pos(b)};background:color-mix(in srgb,${catColor(o.category)} 16%,transparent);border-color:${catColor(o.category)}"><b style="font-weight:500">${esc(o.title)}</b><div style="font-size:11px;color:var(--mut)">${fmtTime(o.time)}</div></div>`; }).join('');
   return `<div class="vh"><div><div class="eyebrow">${m.year}</div><div class="h1 s"><em>${MONTHS[m.month - 1]}</em></div></div>
   <div style="display:flex;gap:8px"><span class="btn" data-cm="-1" title="Previous month"><i class="ti ti-chevron-left"></i></span><span class="btn" data-cm="0">Today</span><span class="btn" data-cm="1" title="Next month"><i class="ti ti-chevron-right"></i></span></div></div>
 <div style="display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px">
 <div><div class="cal" style="margin-bottom:6px">${['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map(x => `<div style="font-size:10.5px;letter-spacing:1.8px;color:var(--dim);padding:0 10px">${x}</div>`).join('')}</div><div class="cal">${cells}</div></div>
 <div class="glass card"><div class="ct"><i class="ti ti-clock"></i>${DOW[(sel.getDay() + 6) % 7]} ${sel.getDate()}<span class="r" id="calAdd">+ Add</span></div>
-  ${anytime.length ? `<div class="anytime">${anytime.map(o => `<span class="tag" style="margin:0;cursor:pointer" data-id="${o.id}" data-occ="${o.occ || ''}"><b style="background:${catColor(o.category)}"></b>${esc(o.title)}</span>`).join('')}</div>` : ''}
+  ${allDayChips(dm.filter(m => m.all_day))}${anytime.length ? `<div class="anytime">${anytime.map(o => `<span class="tag" style="margin:0;cursor:pointer" data-id="${o.id}" data-occ="${o.occ || ''}"><b style="background:${catColor(o.category)}"></b>${esc(o.title)}</span>`).join('')}</div>` : ''}
   <div class="tl" id="tl"><div style="position:relative">${Array.from({ length: 18 }, (_, i) => `<div class="hr"><span style="width:44px">${(i + H0) % 12 || 12} ${i + H0 < 12 ? 'AM' : 'PM'}</span></div>`).join('')}
   ${blocks}${S.calSel === todayIso() && nowH >= H0 ? `<div class="now" style="top:${(nowH - H0) * 56}px"></div>` : ''}</div></div></div></div>`;
 };
@@ -294,7 +365,7 @@ V.cal.wire = () => {
   $$('[data-cm]').forEach(b => b.onclick = () => { const n = +b.dataset.cm; if (!n) { const t = new Date(); S.calY = t.getFullYear(); S.calM = t.getMonth() + 1; S.calSel = todayIso(); } else { S.calM += n; if (S.calM < 1) { S.calM = 12; S.calY--; } if (S.calM > 12) { S.calM = 1; S.calY++; } } go('cal'); });
   $$('[data-day]').forEach(c => { c.onclick = () => { S.calSel = c.dataset.day; refresh(); }; c.ondblclick = () => newTaskModal(c.dataset.day); });
   $$('.blk[data-id], .anytime [data-id]').forEach(b => b.onclick = () => openTask(b.dataset.id, b.dataset.occ || null));
-  $('#calAdd').onclick = () => newTaskModal(S.calSel);
+  $('#calAdd').onclick = () => newTaskModal(S.calSel); bindMeetings();
   const tl = $('#tl'); if (tl && !tl.dataset.s) { tl.scrollTop = Math.max(0, (Math.min(new Date().getHours(), 20) - 8) * 56); }
 };
 
@@ -504,7 +575,7 @@ V.settings = async () => {
    ${phoneCard()}
    ${m365Card()}
    <div class="glass card"><div class="ct"><i class="ti ti-database"></i>Your data</div>
-    <div style="font-size:12.5px;color:var(--mut);line-height:1.6;margin-bottom:12px">${S.phone?.on ? 'Everything is stored on this computer. Phone sync keeps a copy of your tasks, calendar, habits and notes in your own OneDrive for your phone. Nothing goes to ToDo It.' : 'Everything is stored only on this computer. Nothing is uploaded.'}${S.m365?.signed_in ? ' Microsoft 365 is read only to show replies to emails you attach.' : ''}</div>
+    <div style="font-size:12.5px;color:var(--mut);line-height:1.6;margin-bottom:12px">${S.phone?.on ? 'Everything is stored on this computer. Phone sync keeps a copy of your tasks, calendar, habits and notes in your own OneDrive for your phone. Nothing goes to ToDo It.' : 'Everything is stored only on this computer. Nothing is uploaded.'}${S.m365?.signed_in ? ` Microsoft 365 is read only to show replies to emails you attach${S.m365.cal_on ? ' and your meetings, which are kept on this computer' : ''}.` : ''}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn" id="openData"><i class="ti ti-folder"></i>Open data folder</span><span class="btn" id="clearSamples"><i class="ti ti-eraser"></i>Remove sample items</span></div></div>
    <div class="glass card"><div class="ct"><i class="ti ti-info-circle"></i>About</div><div class="serif" id="ver" style="font-size:24px;user-select:none">ToDo It ${esc(info.version || '')}</div><div style="font-size:12.5px;color:var(--mut);margin-top:6px">Your second brain. Made with care.</div>
     <div style="font-size:12px;color:var(--dim);margin-top:12px">Shortcuts: <span class="kbd">Ctrl K</span> search · <span class="kbd">Ctrl N</span> new task · <span class="kbd">T M W C N H</span> views</div></div>
@@ -542,21 +613,37 @@ function phoneCard() {
     ${p.error ? `<div class="m365tip"><i class="ti ti-alert-triangle"></i><span>${esc(p.error)}</span></div>` : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn" id="phSync"><i class="ti ti-refresh"></i>Sync now</span><span class="btn g" id="phOut">Turn off</span></div></div>`;
 }
+function calBlock(m) {
+  const busy = S.m365Busy ? '<i class="ti ti-loader-2 spin"></i>Waiting for Microsoft…' : '';
+  return `<div class="calb"><label class="habit" style="cursor:pointer"><span style="font-size:13.5px"><span class="nl">Outlook calendar</span><small style="display:block;color:var(--mut);font-size:11.5px;margin-top:2px;line-height:1.5">See your meetings on Today, Week and Calendar, and add them to the tasks they belong to. Reads titles, times, places and organizers, not descriptions or attachments. Kept on this computer.</small></span><input type="checkbox" id="calOn" ${m.cal_on ? 'checked' : ''} ${S.m365Busy ? 'disabled' : ''} style="margin-left:auto;accent-color:var(--ac);width:18px;height:18px;flex:none"></label>
+    ${!m.cal_on ? (busy ? `<div class="hint">${busy}</div>` : '') : !m.can_cal ? `<div class="m365tip"><span>Microsoft needs your OK to read your calendar.</span><span class="btn p" id="calOk">${busy || 'Allow'}</span></div>`
+      : `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span class="btn" id="calSync"><i class="ti ti-refresh"></i>Check now</span><select class="inp" id="calArea" title="Where meetings belong" style="width:150px"><option value="work">Under Work</option><option value="personal">Under Personal</option></select><span style="font-size:12px;color:var(--dim)">Updated ${ago(m.cal_at)}</span></div><div id="calHid"></div>`}</div>`;
+}
+function wireCal() {
+  const ask = () => { if (S.m365Busy) return; S.m365Busy = true; toast('ti-brand-office', 'Opening Microsoft sign-in…'); API.call('m365.allow_calendar', {}).catch(e => { S.m365Busy = false; toast('ti-alert-triangle', e.message); }); go('settings', false); };
+  const c = $('#calOn'); if (c) c.onchange = () => { if (c.checked) return ask(); c.checked = true;
+    confirmModal('Turn off your Outlook calendar?', 'Meetings disappear from ToDo It. Steps and tasks you made from them stay. Nothing changes in Outlook.', 'Turn off', () => API.call('m365.calendar_off', {})); };
+  const o = $('#calOk'); if (o) o.onclick = ask;
+  const s = $('#calSync'); if (s) s.onclick = async () => { await API.call('m365.calendar_sync', { quiet: false }); toast('ti-refresh', 'Checking your calendar…'); };
+  const a = $('#calArea'); if (a) { call('settings.get', { key: 'cal_area' }).then(v => { a.value = v || 'work'; }); a.onchange = () => call('settings.set', { key: 'cal_area', value: a.value }); }
+  if ($('#calHid')) call('meetings.hidden.get', {}).then(n => { const h = $('#calHid'); if (!n || !h) return; h.innerHTML = `<div class="hint" style="margin-top:8px">${n} hidden meeting${n === 1 ? '' : 's'} · <span class="lnk" id="calUn">Show again</span></div>`; $('#calUn').onclick = async () => { await call('meetings.unhide', {}); toast('ti-eye', 'Showing every meeting again'); go('settings', false); }; });
+}
 function m365Card() {
   const m = S.m365 || {}; if (!m.configured) return '';
   return `<div class="glass card" id="m365c"><div class="ct"><i class="ti ti-brand-office"></i>Microsoft 365</div>
     ${m.signed_in ? `<div class="serif" style="font-size:22px">Connected</div><div style="font-size:12.5px;color:var(--mut);margin:6px 0 12px;line-height:1.5">${esc(m.account || '')}<br>Emails attached to tasks follow their thread: new replies show up on the task and in your reminders. Read-only, nothing is ever sent or changed.</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn" id="mSync"><i class="ti ti-refresh"></i>Check for new emails</span><span class="btn g" id="mOut">Disconnect</span></div>`
-    : `<div style="font-size:12.5px;color:var(--mut);margin:0 0 12px;line-height:1.55">Sign in with your work or personal Microsoft account. Attached emails then pick up every new reply on their own, and you can attach emails straight from your mailbox. Read-only: ToDo It never sends, moves or deletes mail.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn" id="mSync"><i class="ti ti-refresh"></i>Check for new emails</span><span class="btn g" id="mOut">Disconnect</span></div>${calBlock(m)}`
+    : `<div style="font-size:12.5px;color:var(--mut);margin:0 0 12px;line-height:1.55">Sign in with your work or personal Microsoft account. Attached emails then pick up every new reply on their own, and you can attach emails straight from your mailbox. You can also turn on your Outlook calendar to see meetings next to your tasks. Read-only: ToDo It never moves, changes or deletes anything there.</div>
       <span class="btn p" id="mIn">${S.m365Busy ? '<i class="ti ti-loader-2 spin"></i>Waiting for Microsoft…' : '<i class="ti ti-brand-office"></i>Connect Microsoft 365'}</span>`}</div>`;
 }
 V.settings.wire = () => {
+  wireCal();
   $$('[data-nk]').forEach(c => c.onchange = async () => { S.nset[c.dataset.nk] = c.checked; await call('settings.set', { key: c.dataset.nk, value: c.checked });
     toast('ti-bell', `${$('.nl', c.closest('label')).textContent}: ${c.checked ? 'on' : 'off'}`); go('settings', false); });
   const na = $('#nAllow'); if (na) na.onclick = () => { if (S.m365Busy) return; S.m365Busy = true; API.call('m365.allow_send', {}).catch(e => { S.m365Busy = false; toast('ti-alert-triangle', e.message); }); go('settings', false); };
   const nt = $('#nTest'); if (nt) nt.onclick = async () => { await API.call('m365.digest_now', {}); toast('ti-send', 'Sending your digest…'); };
   const mi = $('#mIn'); if (mi) mi.onclick = () => { if (!S.m365Busy) { m365Connect(); go('settings', false); } };
-  const mo = $('#mOut'); if (mo) mo.onclick = () => confirmModal('Disconnect Microsoft 365?', 'Emails you attached stay on your tasks; they just stop picking up new replies. You can connect again any time.', 'Disconnect', () => API.call('m365.disconnect', {}));
+  const mo = $('#mOut'); if (mo) mo.onclick = () => confirmModal('Disconnect Microsoft 365?', 'Emails you attached stay on your tasks; they just stop picking up new replies. Outlook meetings disappear from here, but steps and tasks made from them stay. You can connect again any time.', 'Disconnect', () => API.call('m365.disconnect', {}));
   const ms = $('#mSync'); if (ms) ms.onclick = async () => { await API.call('m365.sync', { quiet: false }); toast('ti-refresh', 'Checking for new emails…'); };
   const pi = $('#phIn'); if (pi) pi.onclick = () => { if (S.phoneBusy) return; S.phoneBusy = true; toast('ti-device-mobile', 'Opening Microsoft sign-in…');
     API.call('phone.connect', {}).catch(e => { S.phoneBusy = false; toast('ti-alert-triangle', e.message); }); go('settings', false); };
@@ -600,7 +687,7 @@ async function buy() {
 const STORE = () => API.mac ? 'App Store' : 'Microsoft Store';
 const MACHINE = () => API.mac ? 'Mac' : 'PC';
 // After the trial: everything stays viewable and checkable; creating new things asks to subscribe.
-const PAYWALLED = new Set(['task.create', 'inbox.add', 'habits.create', 'notes.save_notebook', 'export.excel']);
+const PAYWALLED = new Set(['task.create', 'meeting.link', 'meeting.task', 'inbox.add', 'habits.create', 'notes.save_notebook', 'export.excel']);
 function paywall() {
   const offer = !!S.lic?.offer, price = esc(S.lic?.price || '$4.99/month');
   const m = layer(`<div style="text-align:center"><div class="pwc"><i class="ti ti-crown"></i></div>
@@ -1742,7 +1829,7 @@ async function boot() {
   $('#search').onclick = palette; $('#replay').onclick = () => tour(0); $('#bell').onclick = openBell;
   $$('#areaSw [data-a]').forEach(b => b.onclick = () => setArea(b.dataset.a));
   API.on(ev => { if (ev.type === 'toast') { toast(ev.icon || 'ti-info-circle', ev.text); bellCount(); } if (ev.type === 'changed') { refresh(); if ($('#layer .drawer')) CUR_TASK?.reloadDocs?.(); }
-    if (ev.type === 'm365') { S.m365Busy = false; S.m365 = { configured: ev.configured, signed_in: ev.signed_in, account: ev.account, name: ev.name, can_send: ev.can_send }; if (S.view === 'settings') go('settings', false); if ($('#layer .drawer')) CUR_TASK?.reloadDocs?.(); }
+    if (ev.type === 'm365') { S.m365Busy = false; S.m365 = { ...ev }; if (S.view === 'settings') go('settings', false); if ($('#layer .drawer')) CUR_TASK?.reloadDocs?.(); }
     if (ev.type === 'edited') { phoneSoon('task.update'); refresh(); if ($('#layer .drawer') && CUR_TASK?.id === ev.id) CUR_TASK.sync?.(); }
     if (ev.type === 'open') { closeLayer(); openTask(ev.id, ev.occ); }
     if (ev.type === 'phone') { S.phoneBusy = false; S.phone = ev; if (S.view === 'settings') go('settings', false); }

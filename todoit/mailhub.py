@@ -10,7 +10,7 @@ import logging
 from pathlib import Path
 from typing import Any, Callable
 
-from .core import digest
+from .core import digest, meetings
 from .m365 import M365, NeedsPermission, NotSignedIn
 
 log = logging.getLogger("todoit.mailhub")
@@ -27,21 +27,78 @@ class MailHub:
 
     # ------------------------------------------------------------ status / sign-in
     def status(self) -> dict:
-        return self.m.status()
+        g = self.service._get
+        return {**self.m.status(), "cal_on": bool(g("cal_on", False)), "cal_at": g("cal_at")}
 
-    def net_sign_in(self, hwnd: int | None, send: bool = False) -> dict:
-        return self.m.sign_in(hwnd, send) if send else self.m.sign_in(hwnd)
+    def net_sign_in(self, hwnd: int | None, send: bool = False, cal: bool = False) -> dict:
+        return self.m.sign_in(hwnd, send, cal)
 
-    def apply_sign_in(self, res: dict) -> list[dict]:
+    def apply_sign_in(self, res: dict, cal: bool = False) -> list[dict]:
         if not res.get("ok"):
-            return [{"type": "m365", **self.m.status()},
+            return [{"type": "m365", **self.status()},
                     {"type": "toast", "icon": "ti-alert-triangle", "text": res.get("error") or "Sign-in failed."}]
-        st = res["data"]
-        return [{"type": "m365", **st},
+        st, s = res["data"], self.service
+        if s._get("cal_account") not in (None, st.get("account")):  # someone else's meetings don't stay
+            s.meetings_clear()
+        s.settings_set("cal_account", st.get("account"))
+        if cal:
+            s.settings_set("cal_on", True)
+            s.settings_set("cal_area", "personal" if st.get("personal") else "work")
+            return [{"type": "m365", **self.status()},
+                    {"type": "toast", "icon": "ti-calendar-event", "text": "Your Outlook meetings are on their way"}]
+        return [{"type": "m365", **self.status()},
                 {"type": "toast", "icon": "ti-brand-office", "text": f"Connected to Microsoft 365 as {st.get('account') or 'you'}"}]
 
     def net_sign_out(self) -> dict:
         return self.m.sign_out()
+
+    def apply_sign_out(self) -> list[dict]:
+        self.calendar_off()
+        self.service.settings_set("cal_account", None)
+        return [{"type": "m365", **self.status()},
+                {"type": "toast", "icon": "ti-plug-connected-x", "text": "Disconnected from Microsoft 365"},
+                {"type": "changed"}]
+
+    # ------------------------------------------------------------ calendar (read-only)
+    def calendar_window(self) -> tuple[str, str] | None:
+        """What to ask Outlook for, or None when the calendar is off or not connected."""
+        st = self.status()
+        return self.service.meetings_window() if st["signed_in"] and st["cal_on"] and st["can_cal"] else None
+
+    def net_calendar(self, start: str, end: str) -> list[dict]:
+        return self.m.calendar(start, end)
+
+    def apply_calendar(self, res: dict, quiet: bool = True) -> list[dict]:
+        if not self.service._get("cal_on", False):  # switched off while Outlook was answering
+            return []
+        if not res.get("ok"):
+            evs: list[dict] = []
+            if res.get("signed_out"):
+                self.m.sign_out()
+            elif res.get("needs_permission"):
+                self.m.forget_calendar()
+            elif quiet:
+                return evs
+            return [{"type": "m365", **self.status()}, {"type": "toast", "icon": "ti-calendar-x", "text": res.get("error")
+                    if res.get("signed_out") or res.get("needs_permission") else "Couldn't reach Outlook to check your meetings."}]
+        def stored():
+            return [tuple(r) for r in self.service.conn.execute("SELECT * FROM meetings ORDER BY id")]
+        before = stored()
+        news = self.service.meetings_sync(res["data"])
+        evs = [{"type": "m365", **self.status()}]
+        if news or stored() != before:  # nothing new: leave the page as it is
+            evs.append({"type": "changed"})
+        if len(news) == 1:
+            evs.append({"type": "toast", "icon": "ti-calendar-event", "text": meetings.news_text(news[0])})
+        elif news:
+            evs.append({"type": "toast", "icon": "ti-calendar-event",
+                        "text": f"{len(news)} meetings on your tasks changed in Outlook. See the bell for details."})
+        return evs
+
+    def calendar_off(self) -> dict:
+        self.service.settings_set("cal_on", False)
+        self.service.meetings_clear()
+        return self.status()
 
     # ------------------------------------------------------------ thread sync
     def to_sync(self, att_id: str | None = None) -> list[dict]:
@@ -56,7 +113,7 @@ class MailHub:
         if not res.get("ok"):
             if res.get("signed_out"):
                 self.m.sign_out()
-                evs.append({"type": "m365", **self.m.status()})
+                evs.append({"type": "m365", **self.status()})
                 if not quiet:
                     evs.append({"type": "toast", "icon": "ti-plug-connected-x", "text": res.get("error")})
             elif not quiet:
@@ -123,7 +180,7 @@ def run(fn: Callable, *args: Any) -> dict:
     except NotSignedIn as exc:
         return {"ok": False, "error": str(exc), "signed_out": True}
     except NeedsPermission as exc:
-        return {"ok": False, "error": str(exc), "needs_send": True}
+        return {"ok": False, "error": str(exc), "needs_permission": True}
     except Exception as exc:
         log.warning("Microsoft 365 call failed: %s", exc)
         return {"ok": False, "error": str(exc)}

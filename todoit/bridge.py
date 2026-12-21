@@ -16,6 +16,7 @@ WINDOW_METHODS = {"window.titlebar", "app.info", "app.open_data_folder",
                   "license.purchase",
                   "m365.status", "m365.connect", "m365.disconnect", "m365.search", "m365.attach", "m365.sync",
                   "m365.allow_send", "m365.digest_now",
+                  "m365.allow_calendar", "m365.calendar_off", "m365.calendar_sync",
                   "phone.status", "phone.connect", "phone.disconnect", "phone.sync",
                   "window.pop"}
 

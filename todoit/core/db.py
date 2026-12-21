@@ -223,7 +223,40 @@ CREATE TABLE IF NOT EXISTS extra_steps(
 CREATE INDEX IF NOT EXISTS idx_extra_steps_item ON extra_steps(item_id, occ_key);
 """
 
-MIGRATIONS: list[str] = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7]
+# v8: Outlook meetings (read-only copies, replaced on every refresh) and what to do with repeating ones.
+SCHEMA_V8 = """
+CREATE TABLE IF NOT EXISTS meetings(
+    id TEXT PRIMARY KEY,
+    series_id TEXT,
+    subject TEXT NOT NULL,
+    date TEXT NOT NULL,
+    start TEXT,
+    end TEXT,
+    end_date TEXT NOT NULL,
+    minutes INTEGER NOT NULL DEFAULT 0,
+    all_day INTEGER NOT NULL DEFAULT 0,
+    location TEXT,
+    organizer TEXT,
+    online TEXT,
+    web TEXT,
+    show_as TEXT,
+    tentative INTEGER NOT NULL DEFAULT 0,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    link_kind TEXT,
+    item_id TEXT,
+    occ_key TEXT NOT NULL DEFAULT '',
+    step_id TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_meetings_date ON meetings(date);
+CREATE INDEX IF NOT EXISTS idx_meetings_item ON meetings(item_id);
+CREATE TABLE IF NOT EXISTS meeting_rules(
+    key TEXT PRIMARY KEY,
+    mode TEXT NOT NULL,
+    item_id TEXT
+);
+"""
+
+MIGRATIONS: list[str] = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8]
 
 SCHEMA_VERSION = len(MIGRATIONS)
 

@@ -64,7 +64,8 @@ def test_today_shape_and_sort(svc):
     svc.task_create(title="Early", time="07:00")
     svc.task_create(title="Wed thing", date="2026-12-09", rule=WEEKLY_WED, time="12:00")
     t = svc.today()
-    assert set(t) == {"date", "greeting", "items", "left", "done", "pct", "pace_text", "steps", "work", "rolled", "past_due", "spans"}
+    assert set(t) == {"date", "greeting", "items", "left", "done", "pct", "pace_text", "steps", "work", "rolled", "past_due", "spans",
+                      "meetings", "meeting_day"}
     assert t["date"] == "2026-12-16" and t["greeting"] == "Good morning"
     assert [o["title"] for o in t["items"]] == ["Early", "Wed thing", "Late", "No time"]
     for o in t["items"]:
@@ -98,7 +99,7 @@ def test_week_shape(svc):
     assert [d["num"] for d in w["days"]] == [13, 14, 15, 16, 17, 18, 19]
     assert [d["is_today"] for d in w["days"]] == [False, False, False, True, False, False, False]
     for d in w["days"]:
-        assert set(d) == {"date", "label", "num", "is_today", "items", "steps", "work", "spans"}
+        assert set(d) == {"date", "label", "num", "is_today", "items", "steps", "work", "spans", "meetings"}
     assert [o["title"] for o in w["days"][5]["items"]] == ["Fri"]
     assert [o["title"] for o in w["pending"]] == ["Pending thing"]
     assert_occ(w["pending"][0])
@@ -115,7 +116,7 @@ def test_month_shape(svc):
     for wk in m["weeks"]:
         assert len(wk) == 7
         for c in wk:
-            assert set(c) == {"date", "num", "in_month", "is_today", "items"}
+            assert set(c) == {"date", "num", "in_month", "is_today", "items", "meetings"}
     cells = {c["date"]: c for wk in m["weeks"] for c in wk}
     assert cells["2026-12-16"]["is_today"] and not cells["2026-11-29"]["in_month"]
     assert [o["title"] for o in cells["2026-12-01"]["items"]] == ["Rent"]
@@ -130,7 +131,7 @@ def test_month_shape(svc):
 def test_day_shape(svc):
     svc.task_create(title="A", date="2026-12-17")
     d = svc.day(date="2026-12-17")
-    assert set(d) == {"date", "items"} and d["items"][0]["title"] == "A"
+    assert set(d) == {"date", "items", "meetings"} and d["items"][0]["title"] == "A"
 
 
 def test_parse_method(svc):

@@ -35,7 +35,7 @@ def test_migration_from_v1(tmp_path):
     conn.commit()
     conn.close()
     conn = db.open_db(path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 7 == db.SCHEMA_VERSION
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 8 == db.SCHEMA_VERSION
     st = dict(conn.execute("SELECT id, status FROM items"))
     assert st == {"a": "done", "b": "not_started"}
     r = conn.execute("SELECT people, links, tags, reminders, area, lead_days FROM items WHERE id='b'").fetchone()

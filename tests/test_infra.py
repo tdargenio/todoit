@@ -15,7 +15,7 @@ CORE = Path(__file__).resolve().parents[1] / "todoit" / "core"
 
 
 def test_version():
-    assert __version__ == "24.2.0"
+    assert __version__ == "24.3.0"
 
 
 def test_no_qt_imports_in_core():

@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import re
 from difflib import SequenceMatcher
+from functools import lru_cache
 
 STOP = {"a", "an", "the", "and", "or", "of", "for", "to", "on", "in", "at", "by", "with", "from", "re",
         "about", "my", "our", "is", "be", "it", "this", "that", "need", "needs", "do", "i", "we", "me",
@@ -29,7 +30,8 @@ AUTO = 0.84       # link without asking
 SUGGEST = 0.5     # ask
 
 
-def words(s: str) -> list[str]:
+@lru_cache(4096)
+def words(s: str) -> tuple[str, ...]:
     s = s.lower().replace("’", "'").replace("year end", "year-end").replace("month end", "month-end")
     out = []
     for w in re.findall(r"[a-z0-9][a-z0-9\-']*", s):
@@ -39,9 +41,10 @@ def words(s: str) -> list[str]:
         w = ABBR.get(w, w)
         if w and w not in STOP:
             out.append(w)
-    return out
+    return tuple(out)
 
 
+@lru_cache(65536)
 def _same(a: str, b: str) -> float:
     """How well two words match: 1 exact, less for plurals, typos and shorthand."""
     if a == b:
@@ -50,7 +53,7 @@ def _same(a: str, b: str) -> float:
         n = len(_prefix(a, b))
         if n >= 5 and n >= 0.7 * min(len(a), len(b)):
             return 0.92
-        if SequenceMatcher(None, a, b).ratio() >= 0.84:
+        if 2 * min(len(a), len(b)) >= 0.84 * (len(a) + len(b)) and SequenceMatcher(None, a, b).ratio() >= 0.84:
             return 0.85
     short, long_ = (a, b) if len(a) < len(b) else (b, a)
     if 3 <= len(short) <= 5 and short[0] == long_[0] and _subseq(short, long_):

@@ -164,7 +164,8 @@ def real(tmp_path):
 
 def test_not_configured_means_not_offered(tmp_path):
     c = m365.M365(tmp_path, cid="")
-    assert c.status() == {"configured": False, "signed_in": False, "account": None, "name": None, "can_send": False}
+    assert c.status() == {"configured": False, "signed_in": False, "account": None, "name": None, "can_send": False,
+                          "can_cal": False, "personal": False}
     with pytest.raises(RuntimeError):
         c.sign_in()
 
@@ -245,7 +246,7 @@ def test_digest_is_off_by_default_then_sends_once_a_day(svc, hub):
     svc.settings_set(key="digest_email", value=True)
     d = hub.digest_due(now)
     res = run(hub.net_digest, d)
-    assert res["needs_send"]  # connected without the send permission yet
+    assert res["needs_permission"]  # connected without the send permission yet
     hub.apply_digest(res)
     svc.settings_set(key="digest_last", value=None)
     hub.net_sign_in(None, True)  # "Allow" in Settings

@@ -712,3 +712,34 @@ select.inp option{background:var(--panel);color:var(--tx)}
 .nsum i{color:var(--gold);margin-top:2px}.nsum b{color:var(--tx);font-weight:500}
 @media (max-width:860px){.modal.wide.xw{width:94vw}.ngrid{grid-template-columns:1fr}}
 .maclegal{margin-top:12px;font-size:11.5px;color:var(--dim)}.maclegal .lnk{font-size:11.5px}
+
+/* Outlook meetings: gold hairline glass, so they never look like a task */
+.mrow{display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:13px;margin:4px 0;cursor:pointer;position:relative;border:1px solid color-mix(in srgb,var(--gold) 26%,transparent);background:linear-gradient(100deg,color-mix(in srgb,var(--gold) 10%,transparent),color-mix(in srgb,var(--gold) 2%,transparent) 60%);transition:border-color .2s,background .25s}
+.mrow:hover{border-color:color-mix(in srgb,var(--gold) 55%,transparent)}
+.mrow .mic{color:var(--gold);font-size:18px;width:20px;text-align:center;flex:none}
+.mrow .tm{font-family:'JetBrains Mono';font-size:11.5px;color:var(--gold);width:62px;flex:none}
+.mrow .mb{flex:1;min-width:0}.mrow .nm{font-size:14px;overflow-wrap:anywhere}
+.mrow .meta{font-size:11.5px;color:var(--mut);display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;margin-top:2px}
+.mrow .mlk{color:var(--ac);display:inline-flex;gap:4px;align-items:center}
+.mrow.past,.mtc.past,.blkm.past{opacity:.55}.mrow.past:hover,.mtc.past:hover,.blkm.past:hover{opacity:1}
+.mrow.done .nm,.mtc.done .n{text-decoration:line-through}.mrow.done .cb{background:var(--ac);border-color:var(--ac)}.mrow.done .cb i{transform:scale(1)}
+.msug{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:7px;font-size:12px;color:var(--mut)}
+.msug>i{color:var(--gold)}.msug b{font-weight:500;color:var(--ink)}
+.mjoin{flex:none}
+.mline{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:13px;color:var(--mut)}.mline i{color:var(--gold);font-size:16px}.mline b{font-weight:500;color:var(--ink)}
+.mtc{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 6px;padding:6px 9px;border-radius:9px;font-size:12px;cursor:pointer;border:1px solid color-mix(in srgb,var(--gold) 24%,transparent);background:color-mix(in srgb,var(--gold) 7%,transparent);transition:border-color .2s}
+.mtc:hover{border-color:color-mix(in srgb,var(--gold) 60%,transparent)}
+.mtc .t{font-family:'JetBrains Mono';font-size:10px;color:var(--gold);flex-basis:calc(100% - 22px)}
+.mtc .n{order:2;flex-basis:100%;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mtc i{color:var(--gold);font-size:13px}.mtc i.ti-list-check{color:var(--ac)}
+.mchip{margin:0!important;cursor:pointer;border-color:color-mix(in srgb,var(--gold) 40%,transparent)!important}.mchip i{color:var(--gold)}
+.ev.evm{color:var(--gold);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold) 28%,transparent)}.ev.evm b{font-weight:500;opacity:.8}
+.blk.blkm{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 13%,transparent)}
+.blkm b{font-weight:500;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.blkm div{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blkm.tiny{padding:2px 9px;font-size:11.5px}.blkm.tiny div{display:none}
+.mf{display:flex;gap:9px;align-items:center;font-size:13.5px;color:var(--mut);margin-top:6px;overflow-wrap:anywhere}.mf i{color:var(--gold);font-size:16px}
+.mlinked{display:flex;gap:10px;align-items:center;margin-top:14px;padding:12px 14px;border-radius:12px;border:1px solid var(--line2);background:var(--acsoft)}
+.mlinked>i{color:var(--ac);font-size:20px}.mlinked>div{flex:1;min-width:0}.mlinked small{display:block;font-size:11.5px;color:var(--mut)}.mlinked b{font-weight:500}
+.mpickt{display:flex;gap:8px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:12px}.dchoices .mpickt>i{width:28px}.mpickt>div{flex:1;min-width:0}.mpickt .inp{width:100%;margin-top:7px}
+.mpickt .btn{align-self:flex-end}.mpickt .btn:disabled{opacity:.4;cursor:default}
+.calb{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}

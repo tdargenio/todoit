@@ -11,7 +11,7 @@
   const rem = d => d === 0 ? 'day of' : d === 1 ? '1 day' : d % 7 === 0 ? `${d / 7} week${d === 7 ? '' : 's'}` : d + ' days';
   const when = s => { if (!s) return 'No date'; const [y, m, d] = s.split('-').map(Number), a = new Date(y, m - 1, d), t = new Date(); const n = Math.round((a - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5);
     return n === 0 ? 'Due today' : n === 1 ? 'Due tomorrow' : n < 0 ? `${-n} day${n === -1 ? '' : 's'} late` : `Due in ${n} days`; };
-  let o = null, coms = [], docs = [], hist = [], sent = '', timer, saving = Promise.resolve(), pinned = false;
+  let o = null, meet = null, coms = [], docs = [], hist = [], sent = '', timer, saving = Promise.resolve(), pinned = false;
   let slim = localStorage.getItem('todoit.popSlim.' + id) === '1';
 
   const say = t => { const b = $('#pSaved'); if (b) b.textContent = t; };
@@ -26,6 +26,7 @@
     const next = steps.find(x => !x.done), n = steps.filter(x => x.done).length, ontime = hist.filter(h => h.on_time).length;
     const fact = (ic, l, v, cls = '') => v ? `<div class="pf ${cls}"><i class="ti ${ic}"></i><div><small>${l}</small>${v}</div></div>` : '';
     const facts = fact('ti-calendar-due', 'Due', `${esc(date(o.date))}${o.time ? ' · ' + esc(time(o.time)) : ''}`, o.overdue && !done ? 'late' : '')
+      + fact('ti-calendar-event', 'Next meeting', meet ? `${esc(meet.subject)}<br>${esc(date(meet.date))}${meet.start ? ' · ' + esc(time(meet.start)) : ''}${meet.online ? ` · <button class="pjoin" data-join="${esc(meet.online)}">Join</button>` : ''}` : '', 'wide')
       + fact('ti-hammer', 'Start work', o.start_work && o.start_work !== o.date ? esc(date(o.start_work)) : '')
       + fact('ti-repeat', 'Repeats', o.recurring ? esc(o.rule_text) : '')
       + fact(o.kind === 'firm' ? 'ti-lock' : 'ti-arrow-forward-up', 'Deadline', o.kind === 'firm' ? 'Firm' : 'Flexible')
@@ -52,6 +53,7 @@
     sent = o.notes || '';
     const ta = $('#pNote');
     ta.oninput = () => { say('Saving…'); clearTimeout(timer); timer = setTimeout(flushNow, 500); };
+    $$('[data-join]').forEach(b => b.onclick = () => call('app.open_path', { target: b.dataset.join }).catch(() => { }));
     $('#pPin').onclick = async () => { pinned = !pinned; await call('pop.pin', { on: pinned }); await reload(true); };
     $('#pSlim').onclick = async () => { slim = !slim; localStorage.setItem('todoit.popSlim.' + id, slim ? '1' : '0'); await reload(true); };
     $('#pMain').onclick = async () => { flushNow(); await saving; call('pop.main'); };
@@ -65,10 +67,10 @@
   // redraw with what is saved, keeping the caret, the scroll and anything half typed
   async function reload(mine) {
     if (mine) { flushNow(); await saving; }
-    let n, cs, ds, hs; try { n = await call('task.get', { id, occ }); [cs, ds, hs] = await Promise.all([call('comments.list', { id }), call('attachments.list', { id, occ: occ || n.occ || null }), call('tracker.history', { id })]); } catch (e) {
+    let n, cs, ds, hs, mt; try { n = await call('task.get', { id, occ }); [cs, ds, hs, mt] = await Promise.all([call('comments.list', { id }), call('attachments.list', { id, occ: occ || n.occ || null }), call('tracker.history', { id }), call('meeting.next.get', { id, occ: occ || n.occ || null }).catch(() => null)]); } catch (e) {
       root.innerHTML = '<div class="pgone">This task isn’t there any more.<br>You can close this window.</div>'; return; }
     const ta = $('#pNote'), com = $('#pCom')?.value || '', typing = ta && ta.value !== sent, val = ta?.value, foc = document.activeElement?.id, a = ta?.selectionStart, b = ta?.selectionEnd, top = root.scrollTop, tt = ta?.scrollTop;
-    o = n; coms = cs; docs = ds; hist = hs; draw(); const t2 = $('#pNote');
+    o = n; coms = cs; docs = ds; hist = hs; meet = mt; draw(); const t2 = $('#pNote');
     if (typing) { t2.value = val; timer = setTimeout(flushNow, 500); }
     $('#pCom').value = com; root.scrollTop = top; if (tt) t2.scrollTop = tt;
     if (foc === 'pNote') { t2.focus(); t2.setSelectionRange(a, b); } else if (foc === 'pCom') $('#pCom').focus();

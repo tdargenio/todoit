@@ -14,7 +14,7 @@ import logging
 import os
 import re
 import threading
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
@@ -24,6 +24,11 @@ CLIENT_ID = os.environ.get("TODOIT_M365_CLIENT_ID") or "9daecf3d-628a-43e2-8263-
 AUTHORITY = "https://login.microsoftonline.com/common"  # work, school and personal Microsoft accounts
 SCOPES = ["Mail.Read", "User.Read"]
 SEND_SCOPES = ["Mail.Send"]   # only asked for when the daily digest email is switched on
+CAL_SCOPES = ["Calendars.ReadBasic"]   # only when the calendar is switched on: titles, times and places, never bodies
+CAL_FIELDS = ("id,subject,start,end,isAllDay,isCancelled,showAs,location,organizer,seriesMasterId,"
+              "responseStatus,onlineMeeting,onlineMeetingUrl,webLink")
+CAL_DENIED = "Microsoft 365 didn't allow reading your calendar. Your IT may need to approve it."
+PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad"  # personal Microsoft accounts
 GRAPH = "https://graph.microsoft.com/v1.0"
 FIELDS = ("id,subject,from,receivedDateTime,sentDateTime,bodyPreview,webLink,conversationId,"
           "internetMessageId,isDraft")
@@ -35,7 +40,7 @@ class NotSignedIn(Exception):
 
 
 class NeedsPermission(Exception):
-    """Signed in, but not yet allowed to send email (the digest needs one more consent)."""
+    """Signed in, but not yet allowed to send email or read the calendar (each needs one more consent)."""
 
 
 def client_id() -> str:
@@ -105,6 +110,39 @@ def to_msg(m: dict, me: str | None = None) -> dict:
             "conv_id": m.get("conversationId"), "msg_id": m.get("internetMessageId")}
 
 
+def _when(d: dict | None) -> datetime | None:
+    """A Graph dateTimeTimeZone (it answers in UTC) as a datetime."""
+    try:
+        return datetime.fromisoformat((d or {}).get("dateTime", "").rstrip("Z") + "+00:00")
+    except ValueError:
+        return None
+
+
+def to_meeting(e: dict) -> dict | None:
+    """A Graph event as ToDo It keeps it; None for canceled and declined ones."""
+    a, b = _when(e.get("start")), _when(e.get("end"))
+    resp = (e.get("responseStatus") or {}).get("response")
+    if e.get("isCancelled") or resp == "declined" or a is None or b is None:
+        return None
+    all_day = bool(e.get("isAllDay"))
+    minutes = 0 if all_day else int((b - a).total_seconds() // 60)
+    if all_day:  # whole dates, not moments: only convert if Outlook sent a shifted midnight
+        a, b = (x if (x.hour, x.minute) == (0, 0) else x.astimezone() for x in (a, b))
+        last = max(a.date(), b.date() - timedelta(days=1))
+    else:
+        a, b = a.astimezone(), b.astimezone()
+        last = a.date()  # one that runs past midnight stays on the day it starts
+    link = (e.get("onlineMeeting") or {}).get("joinUrl") or e.get("onlineMeetingUrl")
+    return {"id": e["id"], "series_id": e.get("seriesMasterId"), "subject": (e.get("subject") or "").strip() or "(no title)",
+            "date": a.date().isoformat(), "end_date": last.isoformat(), "all_day": all_day,
+            "start": None if all_day else a.strftime("%H:%M"), "end": None if all_day else b.strftime("%H:%M"),
+            "minutes": minutes, "location": (e.get("location") or {}).get("displayName") or None,
+            "organizer": ((e.get("organizer") or {}).get("emailAddress") or {}).get("name"),
+            "online": link if str(link or "").startswith("https://") else None,
+            "web": e.get("webLink") if str(e.get("webLink") or "").startswith("https://") else None,
+            "show_as": e.get("showAs"), "tentative": resp in ("tentativelyAccepted", "notResponded")}
+
+
 class M365:
     """Talks to Microsoft Graph for one person. Thread-safe for one worker at a time."""
 
@@ -141,7 +179,8 @@ class M365:
         signed = bool(info.get("account")) and self.cache_path.exists()
         return {"configured": self.configured(), "signed_in": signed and self.configured(),
                 "account": info.get("account") if signed else None, "name": info.get("name") if signed else None,
-                "can_send": bool(signed and info.get("can_send"))}
+                "can_send": bool(signed and info.get("can_send")),
+                "can_cal": bool(signed and info.get("can_cal")), "personal": bool(signed and info.get("personal"))}
 
     # ---- sign-in
     def _session_(self):
@@ -173,10 +212,10 @@ class M365:
             self.cache_path.write_bytes(_protect(self._cache.serialize().encode("utf-8"), self.name))
             self._cache.has_state_changed = False
 
-    def sign_in(self, hwnd: int | None = None, send: bool = False) -> dict:
+    def sign_in(self, hwnd: int | None = None, send: bool = False, cal: bool = False) -> dict:
         """Opens Microsoft's sign-in (the Windows account picker where available, else the browser).
-        send=True also asks to send email as you (for the daily digest)."""
-        scopes = self.scopes + (SEND_SCOPES if send else [])
+        send=True also asks to send email as you (for the daily digest); cal=True to read your calendar."""
+        scopes = self.scopes + (SEND_SCOPES if send else []) + (CAL_SCOPES if cal else [])
         if not self.configured():
             raise RuntimeError("Microsoft 365 isn't set up in this version of ToDo It.")
         with self._lock:
@@ -205,8 +244,11 @@ class M365:
             account = claims.get("preferred_username") or claims.get("email") or ""
             self.data_dir.mkdir(parents=True, exist_ok=True)
             prev = self._info()
+            same = prev.get("account") == account
             self.info_path.write_text(json.dumps({"account": account, "name": claims.get("name"),
-                                                  "can_send": bool(send or (prev.get("can_send") and prev.get("account") == account))}),
+                                                  "personal": claims.get("tid") == PERSONAL_TENANT,
+                                                  "can_send": bool(send or (prev.get("can_send") and same)),
+                                                  "can_cal": bool(cal or (prev.get("can_cal") and same))}),
                                       encoding="utf-8")
             self._me = None
             return self.status()
@@ -245,18 +287,23 @@ class M365:
         if not r or "access_token" not in r:
             if scopes == SEND_SCOPES and accounts:
                 raise NeedsPermission("Allow ToDo It to send the digest email: Settings → Notifications → Allow.")
+            if scopes == CAL_SCOPES and accounts:
+                raise NeedsPermission("Allow ToDo It to read your calendar again in Settings.")
             raise NotSignedIn("Your Microsoft 365 sign-in expired. Connect again in Settings.")
         self._save()
         return r["access_token"]
 
     # ---- Graph
-    def _get(self, path: str, params: dict | None = None, raw: bool = False):
+    def _get(self, path: str, params: dict | None = None, raw: bool = False, scopes: list[str] | None = None,
+             prefer: str = 'outlook.body-content-type="text"'):
         with self._lock:
-            tok = self._token()
+            tok = self._token(scopes)
             r = self._session_().get(GRAPH + path, params=params, timeout=TIMEOUT,
-                                     headers={"Authorization": "Bearer " + tok, "Prefer": 'outlook.body-content-type="text"'})
+                                     headers={"Authorization": "Bearer " + tok, "Prefer": prefer})
             if r.status_code == 401:
                 raise NotSignedIn("Your Microsoft 365 sign-in expired. Connect again in Settings.")
+            if r.status_code == 403 and scopes == CAL_SCOPES:
+                raise NeedsPermission(CAL_DENIED)
             if r.status_code >= 400:
                 try:
                     msg = r.json().get("error", {}).get("message")
@@ -313,6 +360,29 @@ class M365:
         me = self.me()
         return [to_msg(m, me) for m in d.get("value") or [] if not m.get("isDraft")]
 
+    def calendar(self, start: str, end: str) -> list[dict]:
+        """Meetings on the person's main calendar from start to end (dates), repeats spelled out."""
+        a = datetime.combine(date.fromisoformat(start), datetime.min.time()).astimezone()
+        b = datetime.combine(date.fromisoformat(end) + timedelta(days=1), datetime.min.time()).astimezone()
+        path, params = "/me/calendarView", {"startDateTime": a.isoformat(), "endDateTime": b.isoformat(),
+                                            "$select": CAL_FIELDS, "$top": "250"}
+        out: list[dict] = []
+        while path:
+            # ids that stay the same when Outlook moves things around; times come back in UTC
+            d = self._get(path, params, scopes=CAL_SCOPES, prefer='IdType="ImmutableId"')
+            out += [m for m in map(to_meeting, d.get("value") or []) if m]
+            nxt = d.get("@odata.nextLink") or ""
+            if nxt and not nxt.startswith(GRAPH + "/"):  # the sign-in only ever goes to Microsoft Graph
+                raise RuntimeError("Microsoft 365 returned an unexpected address")
+            path, params = nxt[len(GRAPH):], None
+        return out
+
+    def forget_calendar(self) -> None:
+        """Microsoft stopped allowing the calendar: Settings offers to ask again."""
+        info = self._info()
+        if info.get("can_cal"):
+            self.info_path.write_text(json.dumps({**info, "can_cal": False}), encoding="utf-8")
+
     def download(self, message_id: str, dest_dir: Path, subject: str = "") -> Path:
         """Save a message as an .eml file (opens in Outlook) so it's kept with the task."""
         data = self._get(f"/me/messages/{message_id}/$value", raw=True)
@@ -353,6 +423,7 @@ class FakeM365(M365):
 
     def __init__(self, data_dir: Path, name: str = "m365", scopes: list[str] | None = None):
         super().__init__(data_dir, cid="fake", name=name, scopes=scopes)
+        self.events: list[dict] | None = None  # calendar: filled with samples on first use
         self.mail: list[dict] = [
             {"id": "m1", "subject": "Q4 numbers", "from": "Dana Ruiz", "at": "2026-12-14T09:12", "conv_id": "c1",
              "msg_id": "<q4@corp.test>", "preview": "Attached are the Q4 numbers for review.", "link": "https://outlook.office.com/mail/m1"},
@@ -368,11 +439,13 @@ class FakeM365(M365):
         s["configured"] = True
         return s
 
-    def sign_in(self, hwnd=None, send=False) -> dict:
+    def sign_in(self, hwnd=None, send=False, cal=False) -> dict:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.cache_path.write_bytes(b"fake")
-        can = bool(send or self._info().get("can_send"))
-        self.info_path.write_text(json.dumps({"account": "you@corp.test", "name": "You", "can_send": can}), encoding="utf-8")
+        i = self._info()
+        self.info_path.write_text(json.dumps({"account": "you@corp.test", "name": "You",
+                                              "can_send": bool(send or i.get("can_send")),
+                                              "can_cal": bool(cal or i.get("can_cal"))}), encoding="utf-8")
         return self.status()
 
     def send_mail(self, subject, html) -> dict:
@@ -390,6 +463,14 @@ class FakeM365(M365):
     def _need(self):
         if not self.status()["signed_in"]:
             raise NotSignedIn("Not connected to Microsoft 365.")
+
+    def calendar(self, start, end):
+        self._need()
+        if not self.status()["can_cal"]:
+            raise NeedsPermission("Allow ToDo It to read your calendar again in Settings.")
+        if self.events is None:
+            self.events = sample_meetings(date.today())
+        return [dict(e) for e in self.events if start <= e["date"] <= end]
 
     def find(self, internet_message_id):
         self._need()
@@ -421,6 +502,36 @@ class FakeM365(M365):
         self.mail.append({"id": f"m{n}", "subject": "RE: " + base["subject"].removeprefix("RE: "), "from": who,
                           "at": datetime.now().isoformat(timespec="minutes"), "conv_id": conv_id,
                           "msg_id": f"<r{n}@corp.test>", "preview": text, "link": f"https://outlook.office.com/mail/m{n}"})
+
+
+def meeting(id: str, subject: str, day: str, start: str | None = None, minutes: int = 30,
+            series: str | None = None, **kw) -> dict:
+    """A pretend calendar entry (previews and tests)."""
+    end = None
+    if start:
+        n = int(start[:2]) * 60 + int(start[3:]) + minutes
+        end = f"{n // 60 % 24:02d}:{n % 60:02d}"
+    return {"id": id, "series_id": series, "subject": subject, "date": day, "end_date": day, "start": start, "end": end,
+            "minutes": minutes if start else 0, "all_day": start is None, "location": None, "organizer": "Dana Ruiz",
+            "online": None, "web": "https://outlook.office.com/calendar/" + id, "show_as": "busy", "tentative": False, **kw}
+
+
+def sample_meetings(t: date) -> list[dict]:
+    out = []
+    sun = t - timedelta(days=(t.weekday() + 1) % 7)
+    for w in range(-1, 8):
+        def d(n):
+            return (sun + timedelta(days=7 * w + n)).isoformat()
+        for n in range(1, 6):
+            out.append(meeting(f"stand{w}-{n}", "Team standup", d(n), "09:15", 15, "stand", online="https://teams.microsoft.com/l/x"))
+        out.append(meeting(f"close{w}", "Riverside close review", d(2), "14:00", 60, "close", location="Room 4B"))
+        out.append(meeting(f"one{w}", "1:1 with Dana", d(4), "10:00", 30, "one", online="https://teams.microsoft.com/l/y"))
+    day = t.isoformat()
+    return out + [
+        meeting("budget", "Budget planning", day, "11:00", 60, location="Boardroom"),
+        meeting("review", "Riverside close: open items", day, "13:30", 45, online="https://teams.microsoft.com/l/z"),
+        meeting("lunch", "Lunch with Priya", day, "12:15", 45, tentative=True, show_as="tentative"),
+        meeting("off", "Office closed", (t + timedelta(days=3)).isoformat(), show_as="oof")]
 
 
 def make(data_dir: Path) -> M365:
