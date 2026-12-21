@@ -7,12 +7,12 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.tdargenio.todoit",
-      "buildNumber": "1",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "appleTeamId": "2S26N9UF9X"
     },
     "android": {
       "adaptiveIcon": {
@@ -22,7 +22,11 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.tdargenio.todoit"
+      "package": "com.tdargenio.todoit",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -89,6 +93,29 @@
       "./plugins/withWidgetArt"
     ],
     "scheme": "com.tdargenio.todoit",
-    "backgroundColor": "#00050F"
+    "backgroundColor": "#00050F",
+    "owner": "tdargenio",
+    "extra": {
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "targetName": "ExpoWidgetsTarget",
+                  "bundleIdentifier": "com.tdargenio.todoit.ExpoWidgetsTarget",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.com.tdargenio.todoit"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "projectId": "126f2e32-435e-4ee9-9ab5-cbd8954a8994"
+      }
+    }
   }
 }

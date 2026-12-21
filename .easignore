@@ -1,0 +1,18 @@
+# What Expo's build service gets: only the phone app (mobile/). Nothing else in this folder is ever uploaded.
+/*
+!/mobile
+/mobile/node_modules
+/mobile/.expo
+/mobile/ios
+/mobile/android
+/mobile/dist
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileprovision
+*service-account*.json
+.env*

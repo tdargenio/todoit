@@ -39,7 +39,7 @@ export function Stale() {
       {!snap.premium ? (
         <Glass style={{ marginBottom: 14, padding: 14 }} gold>
           <Text style={{ fontFamily: F.sans, color: C.ink, fontSize: 13.5, lineHeight: 19 }}>
-            ToDo It Premium has ended on {snap.computer}. Renew it there to keep your phone in sync.
+            Premium isn’t active in ToDo It on {snap.computer}. You can still see your day and check things off.
           </Text>
         </Glass>
       ) : null}

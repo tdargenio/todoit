@@ -58,7 +58,7 @@ export function WeekScreen() {
             const past = d < today;
             return (
               <Pressable key={d} onPress={() => { tap(); setPicked(d); }} style={[s.day, on && s.dayOn]}>
-                <Text style={[s.wd, d === today && { color: C.gold }]}>{WD[k]}</Text>
+                <Text style={[s.wd, d === today && { color: C.gold }, on && { color: '#00151F' }]}>{WD[k]}</Text>
                 <Text style={[s.num, on && { color: '#00151F' }, past && !on && { color: C.dim }]}>{parseLocal(d).getDate()}</Text>
                 <View style={s.bars}>
                   <View style={[s.bar, { height: 4 + (26 * list.length) / most, backgroundColor: on ? 'rgba(0,21,31,0.35)' : 'rgba(0,229,255,0.18)' }]}>
