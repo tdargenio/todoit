@@ -7,7 +7,7 @@ import { updateWidget } from './widget/update';
 
 export async function publish(s: Snapshot | null, prefs: Prefs, filter: Filter): Promise<void> {
   try {
-    updateWidget(glance(s, filter));
+    await updateWidget(glance(s, filter));
   } catch {
     // no widget support on this phone: the app works the same without it
   }

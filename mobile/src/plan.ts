@@ -59,10 +59,22 @@ export function plan(s: Snapshot, prefs: Prefs, filter: Filter, snoozes: Snooze[
 
 // ---------------------------------------------------------------- the widget
 export interface GlanceItem { title: string; time: string; gold: boolean }
-export interface GlanceDay { date: string; name: string; open: number; total: number; habits: number; items: GlanceItem[] }
-export interface GlanceProps { days: GlanceDay[] }
+export interface GlanceDay {
+  date: string;
+  weekday: number; // 0 is Sunday
+  label: string;   // "December 20"
+  open: number;
+  total: number;
+  face: string;    // the picture in the cell: a number, or a check mark
+  arc: number;     // how much of the cell's edge is lit, 0 to 12
+  habits: boolean[];
+  items: GlanceItem[];
+}
+export interface GlanceProps { days: GlanceDay[]; art?: string }
 
-const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+  'November', 'December'];
+const BEADS = 8; // habits shown on the widget
 
 /** The next week for the widget, so it's right after midnight even if the phone hasn't synced yet. */
 export function glance(s: Snapshot | null, filter: Filter, now = new Date()): GlanceProps {
@@ -74,8 +86,12 @@ export function glance(s: Snapshot | null, filter: Filter, now = new Date()): Gl
       const open = all.filter((i) => !i.done).sort(byTime);
       const day = parseLocal(d.date);
       return {
-        date: d.date, name: `${WD[day.getDay()]} ${day.getDate()}`, open: open.length, total: all.length,
-        habits: filter === 'work' ? 0 : s.habits.filter((h) => !(d.date === s.today && h.done_today)).length,
+        date: d.date, weekday: day.getDay(), label: `${MONTHS[day.getMonth()]} ${day.getDate()}`,
+        open: open.length, total: all.length,
+        face: open.length ? `w_n${Math.min(open.length, 31)}` : all.length ? 'w_done' : 'w_clear',
+        arc: !all.length ? 0 : open.length ? Math.min(11, Math.ceil((12 * (all.length - open.length)) / all.length)) : 12,
+        habits: filter === 'work' ? []
+          : s.habits.map((h) => d.date === s.today && h.done_today).sort((a, b) => Number(b) - Number(a)).slice(0, BEADS),
         items: open.slice(0, 6).map((i) => ({ title: i.title, time: time12(i.time), gold: i.priority > 0 })),
       };
     }),

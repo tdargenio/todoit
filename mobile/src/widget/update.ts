@@ -2,4 +2,4 @@
 import type { GlanceProps } from '../plan';
 
 export const hasWidget: boolean = false;
-export function updateWidget(_: GlanceProps) {}
+export async function updateWidget(_: GlanceProps) {}

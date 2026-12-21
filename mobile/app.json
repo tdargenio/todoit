@@ -62,13 +62,14 @@
                   "accessoryCircular",
                   "accessoryRectangular"
                 ],
-                "initialLayout": "./src/widget/TodayWidget.ios.tsx"
+                "initialLayout": "./src/widget/TodayWidget.ios.tsx",
+                "contentMarginsDisabled": true
               },
               "android": {
                 "targetCellWidth": 4,
                 "targetCellHeight": 2,
-                "minWidth": 180,
-                "minHeight": 110,
+                "minWidth": 250,
+                "minHeight": 120,
                 "initialLayout": "./src/widget/TodayWidget.android.tsx"
               }
             }
@@ -83,7 +84,9 @@
           "backgroundColor": "#00050F",
           "imageWidth": 200
         }
-      ]
+      ],
+      "expo-asset",
+      "./plugins/withWidgetArt"
     ],
     "scheme": "com.tdargenio.todoit",
     "backgroundColor": "#00050F"
