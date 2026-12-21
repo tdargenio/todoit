@@ -35,9 +35,11 @@ To run the tests:
 |---|---|---|
 | Replies on attached emails | `login.microsoftonline.com`, `graph.microsoft.com` | `Mail.Read`, `User.Read` |
 | Daily summary email to yourself | the same | `Mail.Send`, asked for only when switched on |
+| Outlook meetings next to tasks | the same | `Calendars.ReadBasic` (titles, times, places and organizers, never descriptions or attachments), asked for only when switched on |
 | Phone sync, through the person's own OneDrive | the same, plus Microsoft's file storage | `Files.ReadWrite.AppFolder` (only the app's own folder), `User.Read` |
 
 - **Phone sync copies work items too.** If company tasks shouldn't leave the computer, leave it off.
+- **Meetings are never sent to the phone.** Meetings made into tasks or steps are, like any other task.
 - **Sign-ins** are encrypted for the Windows user with DPAPI. On a Mac they are in the Keychain.
 - **Outlook:** dragging an email in from classic Outlook asks the running Outlook app for that message.
 - **Administrator rights:** not needed.
