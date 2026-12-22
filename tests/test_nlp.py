@@ -177,3 +177,22 @@ def test_parse_shape():
 def test_invalid_date_is_left_in_title():
     p = P("note 2/30 stuff")
     assert p["date"] is None
+
+
+@pytest.mark.parametrize("text,interval,byweekday,title", [
+    ("Payroll every other Thursday", 2, [3], "Payroll"),
+    ("Payroll biweekly on Friday", 2, [4], "Payroll"),
+    ("Payroll fortnightly", 2, None, "Payroll"),
+])
+def test_every_other_weekday(text, interval, byweekday, title):
+    p = P(text)
+    assert p["rule"]["freq"] == "weekly" and p["rule"]["interval"] == interval
+    if byweekday is not None:
+        assert p["rule"]["byweekday"] == byweekday
+    assert p["title"] == title
+
+
+def test_quarterly_said_twice():
+    p = P("Quarterly taxes every 3 months on the 15th")
+    assert p["rule"]["freq"] == "monthly" and p["rule"]["interval"] == 3 and p["rule"]["bymonthday"] == [15]
+    assert p["title"] == "Taxes"
