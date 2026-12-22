@@ -1652,13 +1652,63 @@ async function renderPrem() {
 }
 
 const TOUR = [
-  ['today', '#capWrap', 'Capture anything', 'Type the way you talk. “Pay rent every 1st at 9am” becomes a monthly task. Anything without a day is for today (say “someday” to keep it under Not planned yet), and notes about a task you already track become its steps. Right-click any task to add steps to it.'],
+  ['today', '#capWrap', 'Capture anything', 'Type the way you talk. “Pay rent every 1st at 9am” becomes a monthly task. Say “someday” to plan it later, and right-click any task to add steps.'],
   ['today', '#focus', 'Your day, in order', 'Tap a circle to complete a task. Click the task itself to edit it, add steps, or make it repeat. Anything unfinished rolls to tomorrow on its own.'],
   ['today', '#insight', 'It learns you', 'As you finish things, ToDo It learns your best hours and days and suggests better times. Your history never leaves this PC.'],
   ['tracker', '.tstats', 'Your master list', 'Everything you are responsible for, work or personal. Set how often it repeats and when to start, and ToDo It tracks every due date, reminds you ahead of time, and logs whether you finished on time.'],
   ['week', '#wk', 'Plan the week', 'Once a task’s start date arrives it waits in Up next. Drag it onto the day you’ll work on it, or let Plan my week spread things out. Missed days roll back into Up next, so nothing slips.'],
   ['notes', '#desk', 'Real paper, real pages', 'Click any line to write. Lift the curled corner to turn the page, and pick a paper color up top.'],
   ['themes', '.tg', 'Make it yours', `${THEMES.length} themes, including every one from the original app. Press Ctrl K any time to search or jump anywhere.`]];
+// ---------------------------------------------------------------------
+// FIRST MINUTE: instead of a seven-step tour before anything is yours, ask
+// for one real thing, show what ToDo It understood and where it went, then
+// let the person start (the tour is one click away, here and in the sidebar).
+// ---------------------------------------------------------------------
+let W_TODAY = false;  // did anything added in the welcome land on today?
+const WELCOME_EX = ['Pay rent every 1st', 'Team report every Friday at 10am', 'Renew car registration every year on March 3', 'Call the dentist tomorrow 3pm'];
+async function welcome() {
+  const done = async () => { closeLayer(); await call('settings.set', { key: 'tour_done', value: true }); };
+  const m = layer(`<div class="eyebrow">Welcome to ToDo It</div>
+    <div class="wh">What do you need to <em>stay on top of?</em></div>
+    <p class="wsub">Type one thing the way you'd say it. ToDo It works out the date and how often it repeats, then keeps track of it for you.</p>
+    <div class="capture glass"><i class="ti ti-sparkles sp"></i><input id="wIn" placeholder="Pay rent every 1st" autocomplete="off" spellcheck="false"><span class="kbd">Enter</span></div>
+    <div class="parse" id="wParse"><span class="hint">Try one of these:</span>${WELCOME_EX.map(t => `<span class="wex" data-ex="${esc(t)}">${esc(t)}</span>`).join('')}</div>
+    <div class="wft"><span class="wskip" id="wSkip">Skip for now</span><span style="flex:1"></span><span class="btn p" id="wAdd">Add it<i class="ti ti-arrow-right"></i></span></div>`, 'modal welcome');
+  const inp = $('#wIn', m), box = $('#wParse', m); let tm, seq = 0, busy = false;
+  const examples = box.innerHTML;
+  const wireEx = () => $$('[data-ex]', box).forEach(b => b.onclick = () => { inp.value = b.dataset.ex; render(); inp.focus(); });
+  const render = async () => { const my = ++seq; const v = inp.value.trim(); if (!v) { box.innerHTML = examples; wireEx(); return; }
+    const p = await API.call('parse', { text: v }).catch(() => null); if (!p || my !== seq) return;
+    box.innerHTML = (p.chips || []).map(c => `<span class="pc ${c.kind === 'category' || c.kind === 'remind' ? 'g' : ''}"><i class="ti ${c.icon}"></i>${esc(c.label)}</span>`).join('') + `<span class="hint">“${esc(p.title)}”</span>`; };
+  wireEx();
+  inp.oninput = () => { clearTimeout(tm); tm = setTimeout(render, 120); };
+  const add = async () => { const v = inp.value.trim(); if (!v) { inp.focus(); return; } if (busy) return; busy = true;
+    const p = await call('parse', { text: v }); const r = await call('capture', { text: v, split: false });
+    const o = r.tasks[0] || null; if (o && o.date === todayIso()) W_TODAY = true; refresh();
+    const rep = p.rule ? (p.chips || []).find(c => /^(Every|Monthly|Weekly|Daily|Yearly|Quarterly)/i.test(c.label)) : null;
+    const when = o ? (o.date === todayIso() ? 'today' : niceDate(o.date)) + (o.time ? ' at ' + fmtTime(o.time) : '') : 'when you plan it';
+    m.innerHTML = `<div class="eyebrow">Got it</div>
+      <div class="wh">“${esc(o ? o.title : p.title)}” is <em>on your list.</em></div>
+      <div class="wgot">
+        <div><i class="ti ti-calendar-event"></i><span>${p.rule ? `${esc(rep ? rep.label : 'Repeats')}. Next one is ${esc(when)}.` : `Due ${esc(when)}.`}</span></div>
+        <div><i class="ti ti-bell-ringing"></i><span>${p.rule ? 'Each time, it comes onto your day when it’s time to start, with a reminder before it’s due.' : 'It shows up on your day with a reminder, and moves to the next day if you don’t get to it.'}</span></div>
+        <div><i class="ti ti-chart-line"></i><span>Your tracker keeps a record of what you finished and whether it was on time.</span></div>
+      </div>
+      <label class="wclr"><input type="checkbox" id="wClr" checked> Remove the example tasks, habit and notes, so the list is all yours</label>
+      <div class="wft"><span class="btn g" id="wMore"><i class="ti ti-plus"></i>Add another</span><span class="btn g" id="wTour">Show me around · 1 min</span><span style="flex:1"></span><span class="btn p" id="wGo">Start<i class="ti ti-arrow-right"></i></span></div>`;
+    const clr = async () => { if ($('#wClr', m)?.checked) { await call('data.clear_samples', {}).catch(() => 0); refresh(); } };
+    $('#wMore', m).onclick = async () => { await clr(); welcome(); };
+    $('#wGo', m).onclick = async () => { await clr(); await done();
+      if (W_TODAY) { await go('today'); toast('ti-sparkles', 'You’re all set. The tour is in the sidebar whenever you want it.'); }
+      else { await go('tracker'); toast('ti-sparkles', 'This is your tracker: everything you’re keeping on top of. It comes onto Today when it’s time.'); } };
+    $('#wTour', m).onclick = async () => { await clr(); closeLayer(); tour(0, true); };
+  };
+  $('#wAdd', m).onclick = add;
+  inp.onkeydown = e => { if (e.key === 'Enter') add(); };
+  $('#wSkip', m).onclick = async () => { await done(); toast('ti-sparkles', 'Add anything in the box at the top. The tour is in the sidebar whenever you want it.'); };
+  setTimeout(() => inp.focus(), 60);
+}
+
 async function tour(i, first) {
   const T = $('#tour'); if (first || T.style.display === 'none') { T.classList.add('tinit'); setTimeout(() => T.classList.remove('tinit'), 700); }
   if (i >= TOUR.length) { T.style.display = 'none'; await call('settings.set', { key: 'tour_done', value: true }); go('today'); toast('ti-sparkles', 'You’re all set. Replay the tour any time from the sidebar.'); return; }
@@ -1758,7 +1808,7 @@ async function boot() {
   if (!document.documentElement.classList.contains('fx-lite') && (localStorage.getItem('todoit.fx') || 'auto') === 'auto') {
     const info = await API.call('app.info', {}).catch(() => null); S.privacyUrl = info?.privacy_url; if (info?.remote) setFx('lite', true); }
   document.fonts?.load?.('16px Caveat').catch(() => { }); // sticky-note font, so the first pop-up doesn't stall loading it
-  if (!tourDone) { await tour(0, true); }
+  if (!tourDone) welcome();
   await Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 1200))]);
   window.__t = window.__t || {}; __t.ready = Math.round(performance.now());
   // two frames so the finished screen is really on screen, then lift the cover

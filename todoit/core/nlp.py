@@ -156,9 +156,17 @@ def _parse_recurrence(t: _Text) -> dict | None:
     # "the 20th quarterly", "quarterly on the 15th", "due the 20th every quarter"
     if re.search(r"\b(?:quarterly|every\s+quarter|each\s+quarter|semi-?annual|twice\s+a\s+year)", t.low):
         n = _months_every(t)
+        while _months_every(t):  # "quarterly taxes every 3 months": say it once, use it once
+            pass
         md = t.take(r"\b(?:on\s+)?(?:the\s+)?(" + ORD_RE + r"|last\s+day)\b")
         day = None if md is None else (-1 if md.group(1).startswith("last") else int(re.match(r"\d+", md.group(1)).group()))
         return _rule("monthly", n, bymonthday=[day] if day else [])
+    # "every other thursday", "biweekly on friday", "fortnightly": every two weeks
+    m = t.take(r"\b(?:every\s+other|every\s+second|bi-?weekly(?:\s+on)?|fortnightly(?:\s+on)?)\s+(" + DAYLIST_RE + r")\b")
+    if m:
+        return _rule("weekly", 2, _days_from_list(m.group(1)))
+    if t.take(r"\b(?:bi-?weekly|fortnightly)\b"):
+        return _rule("weekly", 2)
     m = t.take(r"\bevery\s+(\d+|other)\s+weeks?(?:\s+on\s+(" + DAYLIST_RE + r"))?\b")
     if m:
         n = 2 if m.group(1) == "other" else int(m.group(1))
