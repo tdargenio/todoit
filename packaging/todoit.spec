@@ -14,6 +14,7 @@ a = Analysis(
         # core modules imported lazily (export, licensing purchase, account/notify seams) + Excel export
         *collect_submodules('todoit'), *collect_submodules('msal'), 'pymsalruntime', 'requests', 'win32crypt', 'openpyxl', 'openpyxl.cell._writer', 'et_xmlfile',
         'winrt.windows.services.store', 'winrt.windows.foundation', 'winrt.windows.foundation.collections',
+        'winrt.windows.ui.notifications', 'winrt.windows.data.xml.dom',
         # attachments: Outlook .msg reading and saving dragged Outlook messages
         'olefile', 'win32com', 'win32com.client', 'pythoncom', 'pywintypes',
     ],

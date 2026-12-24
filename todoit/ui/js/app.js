@@ -485,9 +485,10 @@ V.themes.wire = () => $$('.th').forEach(t => t.onclick = () => { setTheme(t.data
 
 // ---------- settings ----------
 V.settings = async () => {
-  const NK = ['notify_inapp', 'notify_start', 'notify_due', 'notify_late', 'digest_email'];
+  const NK = ['notify_inapp', 'notify_windows', 'notify_start', 'notify_due', 'notify_late', 'digest_email'];
   const [lic, info, ...nv] = await Promise.all([call('license.status', {}), API.call('app.info', {}).catch(() => ({})), ...NK.map(key => call('settings.get', { key }))]);
   S.nset = Object.fromEntries(NK.map((k, i) => [k, nv[i] == null ? k !== 'digest_email' : !!nv[i]]));
+  S.winrem = info.reminders;
   const st = { trial: `Free trial · ${lic.days_left} days left`, active: lic.via === 'code' ? 'Work access · active' : 'Premium · active', expired: lic.offer ? 'Try it free for a week' : 'Trial ended', dev: `Developer build · ${lic.days_left} trial days left` }[lic.state] || lic.state;
   return `<div class="eyebrow">Settings</div><div class="h1 s" style="margin-bottom:22px">Make it <em>yours</em>.</div>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:18px">
@@ -516,6 +517,8 @@ function notifyCard() {
   const off = !n.notify_inapp;
   return `<div class="glass card" id="notifc"><div class="ct"><i class="ti ti-bell"></i>Notifications</div>
     ${tg('notify_inapp', 'In-app alerts', 'Pop-ups and the bell. They clear themselves after a week.')}
+    ${S.winrem?.available ? tg('notify_windows', 'Windows reminders', 'Shown even when ToDo It is closed: timed reminders at their time, and one morning note at 9:00. Task names can appear on your screen.') : ''}
+    ${S.winrem?.blocked && n.notify_windows ? '<div class="m365tip">Windows is blocking these. Turn on ToDo It in Windows Settings → System → Notifications.</div>' : ''}
     ${tg('notify_start', 'Start work today', 'When a task’s start-work day arrives', off)}
     ${tg('notify_due', 'Due today and tomorrow', 'Tasks with their own reminders use those instead', off)}
     ${tg('notify_late', 'Past due', 'Once for each one that slips', off)}
@@ -1691,7 +1694,7 @@ async function welcome() {
       <div class="wh">“${esc(o ? o.title : p.title)}” is <em>on your list.</em></div>
       <div class="wgot">
         <div><i class="ti ti-calendar-event"></i><span>${p.rule ? `${esc(rep ? rep.label : 'Repeats')}. Next one is ${esc(when)}.` : `Due ${esc(when)}.`}</span></div>
-        <div><i class="ti ti-bell-ringing"></i><span>${p.rule ? 'Each time, it comes onto your day when it’s time to start, with a heads-up in the app before it’s due.' : 'It shows up on your day, and moves to the next day if you don’t get to it.'}</span></div>
+        <div><i class="ti ti-bell-ringing"></i><span>${p.rule ? 'Each time, it comes onto your day when it’s time to start, ' + (S.winrem?.available ? 'and Windows reminds you before it’s due, even if ToDo It is closed.' : 'with a heads-up in the app before it’s due.') : 'It shows up on your day, and moves to the next day if you don’t get to it.' + (S.winrem?.available ? ' Windows reminds you too, even if ToDo It is closed.' : '')}</span></div>
         <div><i class="ti ti-chart-line"></i><span>Your tracker keeps a record of what you finished and whether it was on time.</span></div>
       </div>
       <label class="wclr"><input type="checkbox" id="wClr" checked> Remove the example tasks, habit and notes, so the list is all yours</label>
@@ -1801,7 +1804,7 @@ async function boot() {
   S.area = area || 'all'; markArea(); await setTheme(theme || 'Ambiance', false); S.reduce = !!reduce; document.body.classList.toggle('reduce', S.reduce);
   __t.settings = Math.round(performance.now()); await go('today'); __t.today = Math.round(performance.now()); await renderPrem(); if (S.lic?.state === 'expired' && tourDone) setTimeout(paywall, 900); API.call('inbox.list', {}).then(i => $('#cInbox').textContent = i.length || '').catch(() => { });
   API.start(); bellCount();
-  API.call('app.info', {}).then(i => { S.privacyUrl = i?.privacy_url; S.popout = !!i?.popout; }).catch(() => { });
+  API.call('app.info', {}).then(i => { S.privacyUrl = i?.privacy_url; S.popout = !!i?.popout; S.winrem = i?.reminders; }).catch(() => { });
   API.call('m365.status', {}).then(st => { S.m365 = st; }).catch(() => { S.m365 = { configured: false }; });
   API.call('phone.status', {}).then(st => { S.phone = st; }).catch(() => { S.phone = { configured: false }; });
   API.call('settings.get', { key: 'autolink' }).then(v => { S.autolink = v !== false; }).catch(() => { });

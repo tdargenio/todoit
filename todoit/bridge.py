@@ -28,6 +28,7 @@ class Bridge(QObject):
         self.service = service
         self.scheduler = scheduler
         self.hooks = window_hooks or {}
+        self.on_tick = None  # told every minute, after the scheduler ran
         self.on_edit = None  # told after a change made in the main window (pop-out windows follow it)
         self._timer = QTimer(self)
         self._timer.setInterval(60_000)  # short, repeating; never a multi-day timer
@@ -67,6 +68,8 @@ class Bridge(QObject):
         except Exception:
             log.exception("scheduler tick failed")
             return
+        if self.on_tick:
+            self.on_tick()
         changed = False
         for ev in events:
             self.event.emit(json.dumps(ev, default=str))

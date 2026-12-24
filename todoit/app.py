@@ -19,7 +19,7 @@ from PySide6.QtWidgets import QApplication, QGraphicsOpacityEffect, QMainWindow,
 from todoit import __version__
 from todoit.bridge import Bridge
 from todoit.dropper import DropCatcher
-from todoit import m365, mailhub, phonehub, popout
+from todoit import m365, mailhub, phonehub, popout, winremind
 from todoit.core import paths
 from todoit.core.scheduler import Scheduler
 
@@ -185,6 +185,10 @@ class MainWindow(QMainWindow):
             "phone.disconnect": lambda: self.phone.disconnect(self._phone_bg),
             "phone.sync": lambda: self.phone.start(self._phone_bg),
         }, parent=self)
+        # reminders Windows shows while ToDo It is closed (installed app only)
+        self.reminders = winremind.Reminders(service)
+        self._open_next = None  # a task to open once the page is up (from a clicked reminder)
+        self.bridge.on_tick = self._on_tick
         self.pops = popout.Popouts(self, self.bridge, self._make_page, resource_dir() / "ui", set_titlebar)
         # Microsoft 365: attached emails follow their thread (read-only, on a worker thread)
         self.mail = mailhub.MailHub(service, m365.make(paths.data_dir()), self.bridge.push,
@@ -245,7 +249,8 @@ class MainWindow(QMainWindow):
             remote = bool(ctypes.windll.user32.GetSystemMetrics(0x1000))  # SM_REMOTESESSION
         except Exception:
             pass
-        return {"version": __version__, "data_dir": str(paths.data_dir()), "dev": DEV, "remote": remote, "popout": True}
+        return {"version": __version__, "data_dir": str(paths.data_dir()), "dev": DEV, "remote": remote, "popout": True,
+                "reminders": self.reminders.status()}
 
     def _open_data_folder(self):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(paths.data_dir())))
@@ -468,12 +473,26 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, ev):
         self.pops.close_all()
+        self.reminders.sync(self.isActiveWindow())
         QSettings("ToDoIt", "window").setValue("geometry", self.saveGeometry())
         super().closeEvent(ev)
 
     def showEvent(self, ev):
         super().showEvent(ev)
         set_titlebar(int(self.winId()), "#00050F", True)
+
+    def _on_tick(self):
+        self.reminders.sync(QApplication.activeWindow() is not None)
+        if self._open_next:
+            target, self._open_next = self._open_next, None
+            self.open_link(target)
+
+    def open_link(self, target: dict):
+        """A clicked Windows reminder: open its task, or just the app if it is gone."""
+        row = target.get("id") and self.service.conn.execute(
+            "SELECT 1 FROM items WHERE id = ? AND deleted_at IS NULL", (target["id"],)).fetchone()
+        if row:
+            self.bridge.push({"type": "open", "id": target["id"], "occ": target.get("occ")})
 
     def bring_to_front(self):
         self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
@@ -482,11 +501,15 @@ class MainWindow(QMainWindow):
         self.activateWindow()
 
 
-def already_running() -> bool:
+def already_running(arg: str = "") -> bool:
     sock = QLocalSocket()
     sock.connectToServer(INSTANCE_KEY)
     if sock.waitForConnected(300):
-        sock.write(b"show")
+        try:  # we were just clicked, so we may pass the right to come forward to the open window
+            ctypes.windll.user32.AllowSetForegroundWindow(-1)
+        except Exception:
+            pass
+        sock.write(arg.encode() or b"show")
         sock.flush()
         sock.waitForBytesWritten(300)
         return True
@@ -581,7 +604,8 @@ def main() -> int:
     app.setApplicationName("ToDo It")
     app.setOrganizationName("ToDoIt")
 
-    if already_running():
+    clicked = next((a for a in sys.argv[1:] if winremind.from_link(a)), "")
+    if already_running(clicked):
         return 0
 
     setup_logging()
@@ -590,11 +614,20 @@ def main() -> int:
 
     service, scheduler = build_service()
     win = MainWindow(service, scheduler)
+    win._open_next = winremind.from_link(clicked)
 
     server = QLocalServer()
     QLocalServer.removeServer(INSTANCE_KEY)
     server.listen(INSTANCE_KEY)
-    server.newConnection.connect(lambda: (server.nextPendingConnection(), win.bring_to_front()))
+
+    def on_second_start():
+        c = server.nextPendingConnection()
+        c.waitForReadyRead(300)
+        target = winremind.from_link(bytes(c.readAll()).decode("utf-8", "replace"))
+        win.bring_to_front()
+        if target:
+            win.open_link(target)
+    server.newConnection.connect(on_second_start)
 
     from PySide6.QtCore import QTimer
     hwnd = int(win.winId())  # creates the native window, dark, before it is ever shown

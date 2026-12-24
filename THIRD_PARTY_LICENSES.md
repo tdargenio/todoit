@@ -22,7 +22,7 @@ ToDo It's own code is under the [MIT License](LICENSE). It is built on the parts
 | openpyxl, et_xmlfile | MIT | Excel export |
 | olefile | BSD-2-Clause | Reading Outlook .msg files |
 | pywin32 (Windows) | PSF-2.0 | Windows encryption and Outlook drag and drop |
-| winrt packages (Windows) | MIT | Microsoft Store subscription |
+| winrt packages (Windows) | MIT | Microsoft Store subscription, Windows reminders |
 
 The packaged Windows app can also contain Pillow (HPND), lxml (BSD-3-Clause), bcrypt (Apache-2.0), Brotli (MIT), setuptools (MIT), importlib_metadata (Apache-2.0) and wheel (MIT). The packaging tool picks these up; the app doesn't use them directly.
 
