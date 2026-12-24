@@ -497,8 +497,8 @@ V.settings = async () => {
     ${lic.state === 'active' ? '' : `<button class="gbtn" id="buy" style="width:auto;padding:9px 18px">${lic.offer ? 'Start free week' : 'Keep everything'}</button>`}
     ${API.mac ? `<div class="maclegal"><span class="lnk" id="restore">Restore purchases</span> · <span class="lnk" data-url="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Terms of Use</span> · <span class="lnk" data-url="${esc(info.privacy_url || '')}">Privacy Policy</span>${lic.state === 'active' && lic.via !== 'code' ? ' · <span class="lnk" id="manageSub">Manage subscription</span>' : ''}</div>` : ''}</div>
    <div class="glass card"><div class="ct"><i class="ti ti-adjustments"></i>Experience</div>
-    <label class="habit" style="cursor:pointer"><span style="font-size:13.5px">Visual effects<small style="display:block;color:var(--mut);font-size:11.5px;margin-top:2px">Smooth runs well on every computer. Full glass adds a live blur and needs a good graphics card.</small></span><select class="inp" id="fxSel" style="margin-left:auto;width:190px"><option value="lite">Smooth (recommended)</option><option value="auto">Automatic</option><option value="full">Full glass</option></select></label>
-    <label class="habit" style="cursor:pointer"><span style="font-size:13.5px">Reduce motion</span><input type="checkbox" id="reduce" ${S.reduce ? 'checked' : ''} style="margin-left:auto;accent-color:var(--ac);width:18px;height:18px"></label>
+    <label class="habit" style="cursor:pointer"><span style="font-size:13.5px">Visual effects<small style="display:block;color:var(--mut);font-size:11.5px;margin-top:2px">Smooth runs well on every computer. Full glass adds a live blur and needs a good graphics card.</small></span><select class="inp" id="fxSel" style="margin-left:auto;width:190px"><option value="lite">Smooth (default)</option><option value="auto">Automatic</option><option value="full">Full glass</option></select></label>
+    <label class="habit" style="cursor:pointer"><span style="font-size:13.5px">Reduce motion</span><input type="checkbox" id="reduce" ${S.reduce ? 'checked' : ''} style="margin-left:auto;flex:none;accent-color:var(--ac);width:18px;height:18px"></label>
     <div class="habit"><span style="font-size:13.5px">Guided tour</span><span class="btn" id="tourBtn" style="margin-left:auto">Play tour</span></div>
     <div class="habit"><span style="font-size:13.5px">Theme</span><span class="btn" data-go="themes" style="margin-left:auto">${esc(S.theme)}</span></div></div>
    ${notifyCard()}
@@ -513,7 +513,7 @@ V.settings = async () => {
 };
 function notifyCard() {
   const n = S.nset, m = S.m365 || {};
-  const tg = (k, label, sub, dis) => `<label class="habit" style="cursor:pointer;${dis ? 'opacity:.45' : ''}"><span style="font-size:13.5px"><span class="nl">${label}</span>${sub ? `<small style="display:block;color:var(--mut);font-size:11.5px;margin-top:2px">${sub}</small>` : ''}</span><input type="checkbox" data-nk="${k}" ${n[k] ? 'checked' : ''} ${dis ? 'disabled' : ''} style="margin-left:auto;accent-color:var(--ac);width:18px;height:18px"></label>`;
+  const tg = (k, label, sub, dis) => `<label class="habit" style="cursor:pointer;${dis ? 'opacity:.45' : ''}"><span style="font-size:13.5px"><span class="nl">${label}</span>${sub ? `<small style="display:block;color:var(--mut);font-size:11.5px;margin-top:2px">${sub}</small>` : ''}</span><input type="checkbox" data-nk="${k}" ${n[k] ? 'checked' : ''} ${dis ? 'disabled' : ''} style="margin-left:auto;flex:none;accent-color:var(--ac);width:18px;height:18px"></label>`;
   const off = !n.notify_inapp;
   return `<div class="glass card" id="notifc"><div class="ct"><i class="ti ti-bell"></i>Notifications</div>
     ${tg('notify_inapp', 'In-app alerts', 'Pop-ups and the bell. They clear themselves after a week.')}
