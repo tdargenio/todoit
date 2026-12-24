@@ -496,7 +496,7 @@ V.settings = async () => {
     ${lic.state === 'active' ? '' : `<button class="gbtn" id="buy" style="width:auto;padding:9px 18px">${lic.offer ? 'Start free week' : 'Keep everything'}</button>`}
     ${API.mac ? `<div class="maclegal"><span class="lnk" id="restore">Restore purchases</span> · <span class="lnk" data-url="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Terms of Use</span> · <span class="lnk" data-url="${esc(info.privacy_url || '')}">Privacy Policy</span>${lic.state === 'active' && lic.via !== 'code' ? ' · <span class="lnk" id="manageSub">Manage subscription</span>' : ''}</div>` : ''}</div>
    <div class="glass card"><div class="ct"><i class="ti ti-adjustments"></i>Experience</div>
-    <label class="habit" style="cursor:pointer"><span style="font-size:13.5px">Visual effects<small style="display:block;color:var(--mut);font-size:11.5px;margin-top:2px">Smooth mode turns off the glass blur. Best for work PCs and remote desktop.</small></span><select class="inp" id="fxSel" style="margin-left:auto;width:190px"><option value="auto">Automatic</option><option value="full">Full glass</option><option value="lite">Smooth (fastest)</option></select></label>
+    <label class="habit" style="cursor:pointer"><span style="font-size:13.5px">Visual effects<small style="display:block;color:var(--mut);font-size:11.5px;margin-top:2px">Smooth runs well on every computer. Full glass adds a live blur and needs a good graphics card.</small></span><select class="inp" id="fxSel" style="margin-left:auto;width:190px"><option value="lite">Smooth (recommended)</option><option value="auto">Automatic</option><option value="full">Full glass</option></select></label>
     <label class="habit" style="cursor:pointer"><span style="font-size:13.5px">Reduce motion</span><input type="checkbox" id="reduce" ${S.reduce ? 'checked' : ''} style="margin-left:auto;accent-color:var(--ac);width:18px;height:18px"></label>
     <div class="habit"><span style="font-size:13.5px">Guided tour</span><span class="btn" id="tourBtn" style="margin-left:auto">Play tour</span></div>
     <div class="habit"><span style="font-size:13.5px">Theme</span><span class="btn" data-go="themes" style="margin-left:auto">${esc(S.theme)}</span></div></div>
@@ -562,7 +562,7 @@ V.settings.wire = () => {
     API.call('phone.connect', {}).catch(e => { S.phoneBusy = false; toast('ti-alert-triangle', e.message); }); go('settings', false); };
   const psy = $('#phSync'); if (psy) psy.onclick = async () => { await API.call('phone.sync', {}).catch(() => { }); toast('ti-refresh', 'Syncing with your phone…'); };
   const po = $('#phOut'); if (po) po.onclick = () => confirmModal('Turn off phone sync?', 'Your phone keeps showing what it last saw but stops getting updates. Nothing on this computer changes. You can turn it back on any time.', 'Turn off', () => API.call('phone.disconnect', {}));
-  $('#fxSel').value = localStorage.getItem('todoit.fx') || 'auto';
+  $('#fxSel').value = localStorage.getItem('todoit.fx') || 'lite';
   $('#fxSel').onchange = e => { const v = e.target.value; localStorage.setItem('todoit.fx', v); localStorage.removeItem('todoit.fxAuto');
     setFx(v === 'lite' ? 'lite' : 'full'); toast('ti-sparkles', v === 'lite' ? 'Smooth mode on' : v === 'full' ? 'Full glass on' : 'Effects set automatically for this PC'); };
   $('#reduce').onchange = async e => { S.reduce = e.target.checked; document.body.classList.toggle('reduce', S.reduce); await call('settings.set', { key: 'reduce_motion', value: S.reduce }); };
@@ -1691,7 +1691,7 @@ async function welcome() {
       <div class="wh">“${esc(o ? o.title : p.title)}” is <em>on your list.</em></div>
       <div class="wgot">
         <div><i class="ti ti-calendar-event"></i><span>${p.rule ? `${esc(rep ? rep.label : 'Repeats')}. Next one is ${esc(when)}.` : `Due ${esc(when)}.`}</span></div>
-        <div><i class="ti ti-bell-ringing"></i><span>${p.rule ? 'Each time, it comes onto your day when it’s time to start, with a reminder before it’s due.' : 'It shows up on your day with a reminder, and moves to the next day if you don’t get to it.'}</span></div>
+        <div><i class="ti ti-bell-ringing"></i><span>${p.rule ? 'Each time, it comes onto your day when it’s time to start, with a heads-up in the app before it’s due.' : 'It shows up on your day, and moves to the next day if you don’t get to it.'}</span></div>
         <div><i class="ti ti-chart-line"></i><span>Your tracker keeps a record of what you finished and whether it was on time.</span></div>
       </div>
       <label class="wclr"><input type="checkbox" id="wClr" checked> Remove the example tasks, habit and notes, so the list is all yours</label>
@@ -1805,7 +1805,7 @@ async function boot() {
   API.call('m365.status', {}).then(st => { S.m365 = st; }).catch(() => { S.m365 = { configured: false }; });
   API.call('phone.status', {}).then(st => { S.phone = st; }).catch(() => { S.phone = { configured: false }; });
   API.call('settings.get', { key: 'autolink' }).then(v => { S.autolink = v !== false; }).catch(() => { });
-  if (!document.documentElement.classList.contains('fx-lite') && (localStorage.getItem('todoit.fx') || 'auto') === 'auto') {
+  if (!document.documentElement.classList.contains('fx-lite') && (localStorage.getItem('todoit.fx') || 'lite') === 'auto') {
     const info = await API.call('app.info', {}).catch(() => null); S.privacyUrl = info?.privacy_url; if (info?.remote) setFx('lite', true); }
   document.fonts?.load?.('16px Caveat').catch(() => { }); // sticky-note font, so the first pop-up doesn't stall loading it
   if (!tourDone) welcome();
@@ -1815,7 +1815,7 @@ async function boot() {
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   if (API.inQt) { $('#cover')?.remove(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); API.call('app.reveal', {}).catch(() => { }); }
   else { const c = $('#cover'); if (c) { c.style.opacity = 0; setTimeout(() => c.remove(), 380); } }
-  if ((localStorage.getItem('todoit.fx') || 'auto') === 'auto' && !document.documentElement.classList.contains('fx-lite')) setTimeout(fxProbe, 1500);
+  if ((localStorage.getItem('todoit.fx') || 'lite') === 'auto' && !document.documentElement.classList.contains('fx-lite')) setTimeout(fxProbe, 1500);
 }
 // "auto" effects: if this PC can't keep up with the blur, switch to smooth mode and remember it
 function setFx(mode, auto) { document.documentElement.classList.toggle('fx-lite', mode === 'lite'); if (auto) localStorage.setItem('todoit.fxAuto', mode); }
