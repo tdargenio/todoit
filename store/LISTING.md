@@ -31,7 +31,7 @@ KEEP THE TASK IN FRONT OF YOU
 Double-click a task and it opens as a work card in its own window: dates, people, steps, note, files and comments. Drag it to another screen, or keep it on top while you work.
 
 REMINDERS BEFORE IT'S TOO LATE
-Get a heads-up a month, 2 weeks, a few days or the day of a deadline, all collected in one reminders center.
+Get a heads-up a month, 2 weeks, a few days or the day of a deadline. Windows reminds you even when To-Do It is closed, and everything is collected in one reminders center.
 
 REAL PAPER, REAL STICKY NOTES
 Write on ruled notebook pages, check off lines and turn the page. Keep sticky notes right beside them.
@@ -54,9 +54,12 @@ Then To-Do It Premium is $4.99/month. Cancel any time from your Microsoft accoun
 ## What's new in this version (24.2.0, for people coming from 24.0.13)
 
 ```
+- NEW Windows reminders: get timed reminders and one short morning note even when To-Do It is closed. Click a reminder to open its task. You can turn them off in Settings
 - NEW Work cards: double-click any task and it opens in a small window of its own with its dates, people, steps, note, files and comments. Drag it to another screen, or keep it on top while you work
 - NEW Phone sync (optional): see your day, tick things off and capture ideas in the To-Do It phone app. It goes through your own OneDrive, and it's off until you turn it on
 - NEW Smart start dates: if you don't set one, work shows up a week ahead for weekly tasks and a month ahead for monthly, quarterly and yearly ones
+- A quicker start for new users: add your first real task right away
+- Smoother on every computer: the live glass blur is now optional (Settings, Visual effects)
 - Easier Add to tracker form
 
 Your tasks, notes and settings stay just as they are.
