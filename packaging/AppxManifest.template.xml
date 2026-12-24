@@ -32,6 +32,10 @@
         <desktop7:Extension Category="windows.shortcut">
           <desktop7:Shortcut File="[{Desktop}]\To-Do It.lnk" Icon="[{Package}]\ToDoIt.exe" />
         </desktop7:Extension>
+        <!-- clicking a Windows reminder opens its task -->
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="todoit-app"><uap:DisplayName>To-Do It reminder</uap:DisplayName></uap:Protocol>
+        </uap:Extension>
       </Extensions>
     </Application>
   </Applications>

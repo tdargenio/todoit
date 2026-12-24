@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <title>ToDo It</title>
 <script>
-/* Visual effects: "lite" drops the live blur, which is very slow on PCs without graphics
+/* Visual effects: "lite" (the default) drops the live blur, which is very slow on PCs without graphics
    acceleration (remote desktop, VDI, locked-down work PCs). Decided before the first paint. */
 (function () {
-  var pref = localStorage.getItem('todoit.fx') || 'auto', lite = pref === 'lite';
+  var pref = localStorage.getItem('todoit.fx') || 'lite', lite = pref === 'lite';
   if (pref === 'auto') {
     try {
       var gl = document.createElement('canvas').getContext('webgl');
